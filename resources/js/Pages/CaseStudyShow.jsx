@@ -1,15 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, ArrowUpRight, Play } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Play, X } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import VideoModal from '../Components/VideoModal';
 
 export default function CaseStudyShow({ caseStudy, related = [] }) {
     const [videoOpen, setVideoOpen] = useState(false);
+    const [lightboxIdx, setLightboxIdx] = useState(null);
+
+    const gallery = caseStudy.images || [];
+    const technologies = caseStudy.technologies || [];
+
+    useEffect(() => {
+        if (lightboxIdx === null) return;
+        const onKey = (e) => {
+            if (e.key === 'Escape') setLightboxIdx(null);
+            else if (e.key === 'ArrowRight') setLightboxIdx((i) => (i + 1) % gallery.length);
+            else if (e.key === 'ArrowLeft') setLightboxIdx((i) => (i - 1 + gallery.length) % gallery.length);
+        };
+        document.body.style.overflow = 'hidden';
+        window.addEventListener('keydown', onKey);
+        return () => {
+            document.body.style.overflow = '';
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [lightboxIdx, gallery.length]);
 
     return (
         <SiteLayout headerTone="light">
-            <Head title={`${caseStudy.title} | NDC Case Blueprint`} />
+            <Head title={caseStudy.seo_title || `${caseStudy.title} | NDC Case Blueprint`} />
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-14 md:py-20 border-b border-white/10">
                 <div className="ndc-container space-y-8">
@@ -22,9 +41,29 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                     </Link>
 
                     <div className="max-w-4xl space-y-4">
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                            {caseStudy.client_sector}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
+                            <span>{caseStudy.client_sector}</span>
+                            {caseStudy.client_name && (
+                                <>
+                                    <span className="text-white/25">·</span>
+                                    <span className="text-[#F7F8F6] normal-case tracking-normal font-medium">
+                                        Client: {caseStudy.client_name}
+                                    </span>
+                                </>
+                            )}
+                            {caseStudy.client_website && (
+                                <a
+                                    href={caseStudy.client_website}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-[#A1AAB5] hover:text-white normal-case tracking-normal font-normal"
+                                >
+                                    Visit Site
+                                    <ExternalLink className="w-3 h-3" />
+                                </a>
+                            )}
+                        </div>
+
                         <h1 className="font-display text-4xl sm:text-5xl leading-[1.08] tracking-[-0.02em]">
                             {caseStudy.title}
                         </h1>
@@ -33,15 +72,23 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                        {(caseStudy.disciplines || []).map((discipline) => (
-                            <span
-                                key={discipline}
-                                className="px-3.5 py-1.5 text-[12px] font-medium bg-white/5 border border-white/15 text-[#F7F8F6] rounded-[2px]"
-                            >
-                                {discipline}
-                            </span>
-                        ))}
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2 border-t border-white/10">
+                        <div className="flex flex-wrap gap-2">
+                            {(caseStudy.disciplines || []).map((discipline) => (
+                                <span
+                                    key={discipline}
+                                    className="px-3.5 py-1.5 text-[12px] font-medium bg-white/5 border border-white/15 text-[#F7F8F6] rounded-[2px]"
+                                >
+                                    {discipline}
+                                </span>
+                            ))}
+                        </div>
+                        {technologies.length > 0 && (
+                            <p className="text-[12px] text-[#A1AAB5]">
+                                <span className="text-[#C6923A] font-semibold mr-2 uppercase tracking-[0.08em]">Stack:</span>
+                                {technologies.join(' · ')}
+                            </p>
+                        )}
                     </div>
                 </div>
             </section>
@@ -51,15 +98,18 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                     {/* Hero Image & Video Trigger */}
                     <div className="relative aspect-[16/9] max-h-[560px] w-full overflow-hidden border border-[#E3E6E2] bg-[#0E1116]">
                         <img
-                            src={caseStudy.thumbnail_path || '/images/ndc/hero-boardroom.jpg'}
+                            src={caseStudy.thumbnail_path || '/images/ndc/work-brand-system.webp'}
                             alt={caseStudy.title}
+                            width="1248"
+                            height="832"
+                            decoding="async"
                             className="w-full h-full object-cover"
                         />
                         {caseStudy.video_url && (
                             <button
                                 type="button"
                                 onClick={() => setVideoOpen(true)}
-                                className="absolute inset-0 m-auto w-fit h-fit inline-flex items-center gap-3 bg-[#0E1116]/90 text-[#F7F8F6] border border-white/25 px-7 py-4 rounded-[3px] text-[14px] font-semibold hover:bg-[#C6923A] hover:text-[#0E1116] hover:border-[#C6923A] transition-colors cursor-pointer"
+                                className="ndc-press absolute inset-0 m-auto w-fit h-fit inline-flex items-center gap-3 bg-[#0E1116]/90 text-[#F7F8F6] border border-white/25 px-7 py-4 rounded-[2px] text-[14px] font-semibold hover:bg-[#C6923A] hover:text-[#0E1116] hover:border-[#C6923A] cursor-pointer"
                             >
                                 <Play className="w-4 h-4" />
                                 Watch Production Showcase
@@ -112,6 +162,57 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                         </div>
                     </div>
 
+                    {/* Measurable Results Narrative (when provided) */}
+                    {caseStudy.results && (
+                        <div className="bg-white border-l-4 border-[#12352C] border-y border-r border-[#E3E6E2] p-8 md:p-10 space-y-3">
+                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
+                                04 · Outcomes &amp; Commercial Results
+                            </p>
+                            <p className="text-[16px] leading-relaxed text-[#0E1116] max-w-4xl whitespace-pre-line">
+                                {caseStudy.results}
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Project Image Gallery */}
+                    {gallery.length > 0 && (
+                        <div className="space-y-6">
+                            <div className="flex items-end justify-between border-b border-[#E3E6E2] pb-4">
+                                <div>
+                                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
+                                        Project Gallery
+                                    </p>
+                                    <h2 className="font-display text-3xl text-[#0E1116] mt-1">
+                                        Deliverables &amp; Visual Artifacts
+                                    </h2>
+                                </div>
+                                <span className="text-[13px] text-[#47505B]">{gallery.length} frames</span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {gallery.map((img, idx) => (
+                                    <button
+                                        key={img.id}
+                                        type="button"
+                                        onClick={() => setLightboxIdx(idx)}
+                                        aria-label={`Inspect ${img.alt_text || caseStudy.title} full size`}
+                                        className="group text-left bg-white border border-[#E3E6E2] hover:border-[#12352C] overflow-hidden cursor-pointer"
+                                    >
+                                        <div className="aspect-[3/2] overflow-hidden bg-[#0E1116]">
+                                            <img
+                                                src={img.image_path}
+                                                alt={img.alt_text || caseStudy.title}
+                                                loading="lazy"
+                                                decoding="async"
+                                                className="w-full h-full object-cover ndc-img-zoom"
+                                            />
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
                     {/* CTA */}
                     <div className="bg-[#0E1116] text-[#F7F8F6] p-8 md:p-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
                         <div className="space-y-2 max-w-xl">
@@ -122,7 +223,7 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                         </div>
                         <Link
                             href="/audit"
-                            className="inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-3.5 rounded-[3px] text-[14px] font-semibold hover:bg-[#D9AC5B] transition-colors shrink-0"
+                            className="ndc-press inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-[#D9AC5B] shrink-0"
                         >
                             Book Strategy Audit
                             <ArrowUpRight className="w-4 h-4" />
@@ -154,6 +255,63 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                     )}
                 </div>
             </section>
+
+            {/* Gallery Lightbox Modal */}
+            {lightboxIdx !== null && gallery[lightboxIdx] && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Project Gallery Lightbox"
+                    className="fixed inset-0 z-[95] bg-[#0E1116]/94 backdrop-blur-md flex items-center justify-center p-4 md:p-8"
+                    onClick={() => setLightboxIdx(null)}
+                >
+                    <div
+                        className="ndc-modal-enter relative max-w-5xl w-full space-y-4"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between text-[#F7F8F6]">
+                            <span className="text-[13px] text-[#A1AAB5]">
+                                {lightboxIdx + 1} / {gallery.length}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setLightboxIdx(null)}
+                                aria-label="Close lightbox"
+                                className="ndc-press inline-flex items-center justify-center w-9 h-9 rounded-[2px] text-[#A1AAB5] hover:text-white hover:bg-white/10 cursor-pointer"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="relative bg-black border border-white/15">
+                            <img
+                                src={gallery[lightboxIdx].image_path}
+                                alt={gallery[lightboxIdx].alt_text || caseStudy.title}
+                                className="w-full max-h-[75vh] object-contain mx-auto"
+                            />
+                            {gallery.length > 1 && (
+                                <>
+                                    <button
+                                        type="button"
+                                        aria-label="Previous image"
+                                        onClick={() => setLightboxIdx((i) => (i - 1 + gallery.length) % gallery.length)}
+                                        className="ndc-press absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-[#0E1116]/80 border border-white/20 text-white inline-flex items-center justify-center rounded-[2px] cursor-pointer"
+                                    >
+                                        <ChevronLeft className="w-5 h-5" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Next image"
+                                        onClick={() => setLightboxIdx((i) => (i + 1) % gallery.length)}
+                                        className="ndc-press absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-[#0E1116]/80 border border-white/20 text-white inline-flex items-center justify-center rounded-[2px] cursor-pointer"
+                                    >
+                                        <ChevronRight className="w-5 h-5" />
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <VideoModal
                 isOpen={videoOpen}

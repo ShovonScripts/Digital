@@ -305,6 +305,7 @@ export default function AuditFunnelForm({ preselectedService = '', preselectedMo
                                 <button
                                     key={discipline}
                                     type="button"
+                                    aria-pressed={selected}
                                     onClick={() => toggleDiscipline(discipline)}
                                     className={`ndc-press text-left px-4 py-3.5 border rounded-[2px] text-[14px] font-medium flex items-center justify-between gap-3 cursor-pointer ${
                                         selected

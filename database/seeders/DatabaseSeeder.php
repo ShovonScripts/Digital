@@ -15,14 +15,21 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(
-            ['email' => 'admin@ndc-agency.co.uk'],
-            [
+        $admin = User::where('email', 'admin@ndc-agency.co.uk')->first();
+
+        if (! $admin) {
+            $admin = new User;
+            $admin->forceFill([
                 'name' => 'NDC Executive Admin',
-                'password' => Hash::make('NdcExecutive!2026'),
+                'email' => 'admin@ndc-agency.co.uk',
+                'password' => Hash::make((string) env('NDC_ADMIN_PASSWORD', 'NdcExecutive!2026')),
+                'role' => User::ROLE_SUPER_ADMIN,
+                'is_active' => true,
                 'email_verified_at' => now(),
-            ]
-        );
+            ])->save();
+        } elseif ($admin->role !== User::ROLE_SUPER_ADMIN) {
+            $admin->forceFill(['role' => User::ROLE_SUPER_ADMIN, 'is_active' => true])->save();
+        }
 
         $settings = [
             ['key' => 'company_name', 'value' => 'NASIR DIGITAL CONSULTANCY LIMITED', 'group' => 'identity'],
@@ -64,7 +71,7 @@ class DatabaseSeeder extends Seeder
                     'Elimination of wasted ad spend and duplicated vendor retainers',
                     'Clear KPI baselines before build or media spend begins',
                 ],
-                'image_path' => '/images/ndc/work-digital-platform.jpg',
+                'image_path' => '/images/ndc/work-digital-platform.webp',
                 'sort_order' => 1,
                 'is_active' => true,
             ],
@@ -88,7 +95,7 @@ class DatabaseSeeder extends Seeder
                     'Broadcast-ready polish aligned with brand guidelines',
                     'Predictable monthly creative throughput for testing',
                 ],
-                'image_path' => '/images/ndc/pillar-video.jpg',
+                'image_path' => '/images/ndc/pillar-video.webp',
                 'sort_order' => 2,
                 'is_active' => true,
             ],
@@ -112,7 +119,7 @@ class DatabaseSeeder extends Seeder
                     'Faster campaign launch cycles with scalable design kits',
                     'Higher perceived value in proposals and procurement reviews',
                 ],
-                'image_path' => '/images/ndc/pillar-design.jpg',
+                'image_path' => '/images/ndc/pillar-design.webp',
                 'sort_order' => 3,
                 'is_active' => true,
             ],
@@ -136,7 +143,7 @@ class DatabaseSeeder extends Seeder
                     'Full source-code and IP ownership with clean documentation',
                     'Built-in CMS and CRM controls for effortless team updates',
                 ],
-                'image_path' => '/images/ndc/pillar-engineering.jpg',
+                'image_path' => '/images/ndc/pillar-engineering.webp',
                 'sort_order' => 4,
                 'is_active' => true,
             ],
@@ -160,7 +167,7 @@ class DatabaseSeeder extends Seeder
                     'Rapid feedback loops linking ad data directly to creative',
                     'Compounding organic authority alongside paid demand capture',
                 ],
-                'image_path' => '/images/ndc/hero-boardroom.jpg',
+                'image_path' => '/images/ndc/hero-boardroom.webp',
                 'sort_order' => 5,
                 'is_active' => true,
             ],
@@ -186,7 +193,7 @@ class DatabaseSeeder extends Seeder
                     ['label' => 'Delivery Roadmap', 'value' => '90 Days'],
                     ['label' => 'Core Disciplines', 'value' => '4 Teams'],
                 ],
-                'thumbnail_path' => '/images/ndc/work-brand-system.jpg',
+                'thumbnail_path' => '/images/ndc/work-brand-system.webp',
                 'video_url' => null,
                 'is_featured' => true,
                 'is_published' => true,
@@ -207,7 +214,7 @@ class DatabaseSeeder extends Seeder
                     ['label' => 'Export Formats', 'value' => '16:9 · 9:16'],
                     ['label' => 'Production Cadence', 'value' => 'Weekly'],
                 ],
-                'thumbnail_path' => '/images/ndc/work-cinema-set.jpg',
+                'thumbnail_path' => '/images/ndc/work-cinema-set.webp',
                 'video_url' => 'https://www.youtube.com/@Nasdigitalgrowth',
                 'is_featured' => true,
                 'is_published' => true,
@@ -228,7 +235,7 @@ class DatabaseSeeder extends Seeder
                     ['label' => 'Modular Deck Slides', 'value' => '30 Master'],
                     ['label' => 'Asset Format', 'value' => 'Web + Print'],
                 ],
-                'thumbnail_path' => '/images/ndc/pillar-design.jpg',
+                'thumbnail_path' => '/images/ndc/pillar-design.webp',
                 'video_url' => null,
                 'is_featured' => true,
                 'is_published' => true,
@@ -249,7 +256,7 @@ class DatabaseSeeder extends Seeder
                     ['label' => 'CMS Control', 'value' => '100% Admin'],
                     ['label' => 'Hosting Overhead', 'value' => 'Optimized'],
                 ],
-                'thumbnail_path' => '/images/ndc/pillar-engineering.jpg',
+                'thumbnail_path' => '/images/ndc/pillar-engineering.webp',
                 'video_url' => null,
                 'is_featured' => true,
                 'is_published' => true,
@@ -270,7 +277,7 @@ class DatabaseSeeder extends Seeder
                     ['label' => 'Funnel Alignment', 'value' => 'End-to-End'],
                     ['label' => 'Lead Qualification', 'value' => '3-Step Form'],
                 ],
-                'thumbnail_path' => '/images/ndc/work-digital-platform.jpg',
+                'thumbnail_path' => '/images/ndc/work-digital-platform.webp',
                 'video_url' => null,
                 'is_featured' => false,
                 'is_published' => true,
@@ -291,7 +298,7 @@ class DatabaseSeeder extends Seeder
                     ['label' => 'Output Pack', 'value' => 'Multi-Channel'],
                     ['label' => 'Thumbnail System', 'value' => 'Custom Brand'],
                 ],
-                'thumbnail_path' => '/images/ndc/pillar-video.jpg',
+                'thumbnail_path' => '/images/ndc/pillar-video.webp',
                 'video_url' => 'https://www.youtube.com/@Nasdigitalgrowth',
                 'is_featured' => false,
                 'is_published' => true,

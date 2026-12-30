@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Faq;
 use App\Services\PublicContentCache;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +32,8 @@ class FaqController extends Controller
             'is_published' => ['boolean'],
         ]);
 
-        Faq::create($validated);
+        $faq = Faq::create($validated);
+        AuditLog::record('faq.created', $faq, ['question' => $faq->question]);
         PublicContentCache::clear();
 
         return back()->with('success', 'FAQ added.');
@@ -48,6 +50,7 @@ class FaqController extends Controller
         ]);
 
         $faq->update($validated);
+        AuditLog::record('faq.updated', $faq, ['question' => $faq->question]);
         PublicContentCache::clear();
 
         return back()->with('success', 'FAQ updated.');
@@ -55,7 +58,9 @@ class FaqController extends Controller
 
     public function destroy(Faq $faq): RedirectResponse
     {
+        $question = $faq->question;
         $faq->delete();
+        AuditLog::record('faq.deleted', $faq, ['question' => $question]);
         PublicContentCache::clear();
 
         return back()->with('success', 'FAQ deleted.');

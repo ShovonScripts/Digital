@@ -70,8 +70,12 @@ export default function EcosystemExplorer({ services = [], onWatchShowreel }) {
                 <div className="lg:col-span-6 space-y-4">
                     <div className="relative group aspect-[3/2] overflow-hidden bg-[#0E1116] border border-[#E3E6E2]">
                         <img
-                            src={current.image_path || '/images/ndc/hero-boardroom.jpg'}
+                            src={current.image_path || '/images/ndc/work-digital-platform.webp'}
                             alt={current.title}
+                            width="1248"
+                            height="832"
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover ndc-img-zoom"
                         />
                         {isVideoTab && onWatchShowreel && (

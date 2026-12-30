@@ -25,6 +25,7 @@ class PageController extends Controller
             'services' => $services,
             'featuredWork' => $featured,
             'allWork' => $caseStudies->values(),
+            'testimonials' => PublicContentCache::testimonials(),
         ])->withViewData([
             'seo' => [
                 'title' => 'Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy & Integrated Execution',
@@ -66,21 +67,31 @@ class PageController extends Controller
 
     public function caseStudy(string $slug): Response
     {
-        $caseStudy = CaseStudy::published()->where('slug', $slug)->firstOrFail();
+        $caseStudy = CaseStudy::published()->with('images')->where('slug', $slug)->firstOrFail();
 
         $related = CaseStudy::published()
             ->where('id', '!=', $caseStudy->id)
             ->take(3)
             ->get();
 
+        $ogImage = asset('images/ndc/hero-boardroom.jpg');
+        if ($caseStudy->thumbnail_path) {
+            $jpgTwin = preg_replace('/\.webp$/i', '.jpg', $caseStudy->thumbnail_path);
+            if ($jpgTwin !== $caseStudy->thumbnail_path && file_exists(public_path(ltrim($jpgTwin, '/')))) {
+                $ogImage = url($jpgTwin);
+            } else {
+                $ogImage = url($caseStudy->thumbnail_path);
+            }
+        }
+
         return Inertia::render('CaseStudyShow', [
             'caseStudy' => $caseStudy,
             'related' => $related,
         ])->withViewData([
             'seo' => [
-                'title' => $caseStudy->title.' | NDC Case Blueprint',
-                'description' => $caseStudy->summary,
-                'image' => $caseStudy->thumbnail_path ? url($caseStudy->thumbnail_path) : asset('images/ndc/hero-boardroom.jpg'),
+                'title' => $caseStudy->seo_title ?: ($caseStudy->title.' | NDC Case Blueprint'),
+                'description' => $caseStudy->seo_description ?: $caseStudy->summary,
+                'image' => $ogImage,
                 'type' => 'article',
             ],
         ]);
@@ -102,15 +113,30 @@ class PageController extends Controller
 
     public function about(): Response
     {
+        $faqs = PublicContentCache::faqs();
+        $faqJsonLd = [
+            '@context' => 'https://schema.org',
+            '@type' => 'FAQPage',
+            'mainEntity' => collect($faqs)->map(fn ($faq) => [
+                '@type' => 'Question',
+                'name' => $faq['question'],
+                'acceptedAnswer' => [
+                    '@type' => 'Answer',
+                    'text' => $faq['answer'],
+                ],
+            ])->values()->all(),
+        ];
+
         return Inertia::render('About', [
             'services' => PublicContentCache::services(),
-            'faqs' => PublicContentCache::faqs(),
+            'faqs' => $faqs,
         ])->withViewData([
             'seo' => [
                 'title' => 'About NDC | Nasir Digital Consultancy Limited',
                 'description' => 'Registered in England & Wales (Company No. 15349586). Meet the consultancy framework uniting executive strategy, creative production, engineering, and growth marketing.',
                 'image' => asset('images/ndc/hero-boardroom.jpg'),
                 'type' => 'website',
+                'jsonLd' => $faqJsonLd,
             ],
         ]);
     }

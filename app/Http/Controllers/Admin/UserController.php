@@ -1,0 +1,296 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password as PasswordBroker;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class UserController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        Gate::authorize('viewAny', User::class);
+
+        $search = trim((string) $request->query('search', ''));
+        $role = (string) $request->query('role', 'all');
+        $status = (string) $request->query('status', 'all');
+
+        $query = User::query()
+            ->select(['id', 'name', 'email', 'role', 'is_active', 'last_login_at', 'created_at'])
+            ->latest('id');
+
+        if ($role !== 'all' && array_key_exists($role, User::ROLES)) {
+            $query->where('role', $role);
+        }
+
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'inactive') {
+            $query->where('is_active', false);
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        $statsRow = User::query()
+            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_count, SUM(CASE WHEN role = ? AND is_active = 1 THEN 1 ELSE 0 END) as active_super_admins, SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as inactive_count', [User::ROLE_SUPER_ADMIN])
+            ->first();
+
+        return Inertia::render('Admin/Users', [
+            'users' => $query->paginate(15)->withQueryString(),
+            'roles' => User::ROLES,
+            'stats' => [
+                'total' => (int) ($statsRow->total ?? 0),
+                'active' => (int) ($statsRow->active_count ?? 0),
+                'active_super_admins' => (int) ($statsRow->active_super_admins ?? 0),
+                'inactive' => (int) ($statsRow->inactive_count ?? 0),
+            ],
+            'filters' => [
+                'search' => $search,
+                'role' => $role,
+                'status' => $status,
+            ],
+        ])->withViewData([
+            'seo' => ['title' => 'Team Management | NDC Admin'],
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('create', User::class);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:180', 'unique:users,email'],
+            'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'is_active' => ['required', 'boolean'],
+            'password' => ['required', 'confirmed', Password::min(10)->mixedCase()->numbers()],
+        ]);
+
+        $created = DB::transaction(function () use ($validated, $request): User {
+            $user = new User;
+            $user->forceFill([
+                'name' => trim($validated['name']),
+                'email' => Str::lower(trim($validated['email'])),
+                'password' => Hash::make($validated['password']),
+                'role' => $validated['role'],
+                'is_active' => (bool) $validated['is_active'],
+                'email_verified_at' => now(),
+            ])->save();
+
+            AuditLog::record('team.user_created', $user, [
+                'email' => $user->email,
+                'role' => $user->role,
+                'is_active' => $user->is_active,
+            ], $request->ip());
+
+            return $user;
+        });
+
+        return back()->with('success', "Team member \"{$created->name}\" created with role ".(User::ROLES[$created->role] ?? $created->role).'.');
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        Gate::authorize('update', $user);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:180', Rule::unique('users', 'email')->ignore($user->id)],
+            'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $actor = $request->user();
+        $newRole = $validated['role'];
+        $newActive = (bool) $validated['is_active'];
+
+        // Prevent self-deactivation
+        if ($actor->id === $user->id && ! $newActive) {
+            throw ValidationException::withMessages([
+                'is_active' => 'You cannot deactivate your own administrator account.',
+            ]);
+        }
+
+        DB::transaction(function () use ($user, $validated, $newRole, $newActive, $request): void {
+            $fresh = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            $wasActiveSuperAdmin = $fresh->role === User::ROLE_SUPER_ADMIN && $fresh->is_active;
+            $remainsActiveSuperAdmin = $newRole === User::ROLE_SUPER_ADMIN && $newActive;
+
+            if ($wasActiveSuperAdmin && ! $remainsActiveSuperAdmin) {
+                $activeSuperAdmins = User::where('role', User::ROLE_SUPER_ADMIN)
+                    ->where('is_active', true)
+                    ->count();
+
+                if ($activeSuperAdmins <= 1) {
+                    throw ValidationException::withMessages([
+                        'role' => 'Cannot demote or deactivate the last active Super Admin account.',
+                    ]);
+                }
+            }
+
+            $oldRole = $fresh->role;
+            $oldActive = $fresh->is_active;
+
+            $fresh->forceFill([
+                'name' => trim($validated['name']),
+                'email' => Str::lower(trim($validated['email'])),
+                'role' => $newRole,
+                'is_active' => $newActive,
+                ...(! $newActive ? ['remember_token' => Str::random(60)] : []),
+            ])->save();
+
+            if (! $newActive) {
+                $this->invalidateUserSessions($fresh->id);
+            }
+
+            AuditLog::record('team.user_updated', $fresh, [
+                'email' => $fresh->email,
+                'role_from' => $oldRole,
+                'role_to' => $newRole,
+                'is_active_from' => $oldActive,
+                'is_active_to' => $newActive,
+            ], $request->ip());
+        });
+
+        return back()->with('success', "Account for \"{$user->fresh()->name}\" updated.");
+    }
+
+    public function toggleStatus(Request $request, User $user): RedirectResponse
+    {
+        $actor = $request->user();
+
+        if ($actor->id === $user->id && $user->is_active) {
+            throw ValidationException::withMessages([
+                'status' => 'You cannot deactivate your own administrator account.',
+            ]);
+        }
+
+        Gate::authorize('toggleStatus', $user);
+
+        $newStatus = ! $user->is_active;
+
+        DB::transaction(function () use ($user, $newStatus, $request): void {
+            $fresh = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if (! $newStatus && $fresh->role === User::ROLE_SUPER_ADMIN && $fresh->is_active) {
+                $activeSuperAdmins = User::where('role', User::ROLE_SUPER_ADMIN)
+                    ->where('is_active', true)
+                    ->count();
+
+                if ($activeSuperAdmins <= 1) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Cannot deactivate the last active Super Admin account.',
+                    ]);
+                }
+            }
+
+            $fresh->forceFill([
+                'is_active' => $newStatus,
+                ...(! $newStatus ? ['remember_token' => Str::random(60)] : []),
+            ])->save();
+
+            if (! $newStatus) {
+                $this->invalidateUserSessions($fresh->id);
+            }
+
+            AuditLog::record(
+                $newStatus ? 'team.user_activated' : 'team.user_deactivated',
+                $fresh,
+                ['email' => $fresh->email],
+                $request->ip()
+            );
+        });
+
+        $label = $newStatus ? 'activated' : 'deactivated';
+
+        return back()->with('success', "Account \"{$user->email}\" has been {$label}.");
+    }
+
+    public function resetPassword(Request $request, User $user): RedirectResponse
+    {
+        Gate::authorize('resetPassword', $user);
+
+        $validated = $request->validate([
+            'password' => ['required', 'confirmed', Password::min(10)->mixedCase()->numbers()],
+        ]);
+
+        DB::transaction(function () use ($user, $validated, $request): void {
+            $user->forceFill([
+                'password' => Hash::make($validated['password']),
+                'remember_token' => Str::random(60),
+            ])->save();
+
+            $this->invalidateUserSessions($user->id, $request->user()->id === $user->id ? $request->session()->getId() : null);
+
+            // Never log raw passwords
+            AuditLog::record('team.password_reset', $user, [
+                'email' => $user->email,
+            ], $request->ip());
+        });
+
+        return back()->with('success', "Password updated for {$user->email} and active sessions invalidated.");
+    }
+
+    public function sendResetLink(Request $request, User $user): RedirectResponse
+    {
+        Gate::authorize('resetPassword', $user);
+
+        if (! $user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => 'Activate this account before dispatching a password recovery email.',
+            ]);
+        }
+
+        try {
+            PasswordBroker::broker()->sendResetLink(['email' => $user->email]);
+            AuditLog::record('team.reset_link_sent', $user, [
+                'email' => $user->email,
+            ], $request->ip());
+        } catch (\Throwable $e) {
+            Log::warning('Admin-triggered password reset email failed.', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Unable to dispatch recovery email. Please check SMTP configuration.');
+        }
+
+        return back()->with('success', "Password recovery link dispatched to {$user->email}.");
+    }
+
+    private function invalidateUserSessions(int $userId, ?string $exceptSessionId = null): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        try {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $userId)
+                ->when($exceptSessionId, fn ($q) => $q->where('id', '!=', $exceptSessionId))
+                ->delete();
+        } catch (\Throwable) {
+            // Safe fallback if session table is absent
+        }
+    }
+}

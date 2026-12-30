@@ -9,6 +9,24 @@
         $seoImage = $seo['image'] ?? asset('images/ndc/hero-boardroom.jpg');
         $seoType = $seo['type'] ?? 'website';
         $canonicalUrl = $seo['canonical'] ?? url()->current();
+        $siteMeta = \App\Models\SiteSetting::getAllCached();
+        $orgSchema = [
+            '@context' => 'https://schema.org',
+            '@type' => 'ProfessionalService',
+            'name' => $siteMeta['company_name'] ?? 'NASIR DIGITAL CONSULTANCY LIMITED',
+            'alternateName' => 'Nasir Digital Consultancy (NDC)',
+            'url' => url('/'),
+            'email' => $siteMeta['contact_email'] ?? 'info@ndc-agency.co.uk',
+            'telephone' => $siteMeta['whatsapp_number'] ?? '+44 7449 728800',
+            'address' => [
+                '@type' => 'PostalAddress',
+                'streetAddress' => '22 Kingsley Terrace',
+                'addressLocality' => 'Newcastle Upon Tyne',
+                'postalCode' => 'NE4 6PN',
+                'addressCountry' => 'GB',
+            ],
+            'sameAs' => array_values(array_filter([$siteMeta['youtube_url'] ?? null])),
+        ];
     @endphp
     <title inertia>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDesc }}">
@@ -26,6 +44,12 @@
     <meta name="twitter:title" content="{{ $seoTitle }}">
     <meta name="twitter:description" content="{{ $seoDesc }}">
     <meta name="twitter:image" content="{{ $seoImage }}">
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">{!! json_encode($orgSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+    @if(!empty($seo['jsonLd']))
+    <script type="application/ld+json">{!! json_encode($seo['jsonLd'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+    @endif
 
     <!-- Minimal Inline Geometric Favicon -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2312352C'/%3E%3Cpath d='M8 23V9h3.2l6.2 9.4V9h3v14h-3l-6.4-9.6V23H8z' fill='%23F7F8F6'/%3E%3Crect x='22' y='19' width='3' height='4' fill='%23C6923A'/%3E%3C/svg%3E">

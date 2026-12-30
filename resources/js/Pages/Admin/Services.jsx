@@ -4,7 +4,7 @@ import { Save } from 'lucide-react';
 import AdminLayout from './AdminLayout';
 
 function ServiceEditor({ service }) {
-    const { data, setData, patch, processing, transform } = useForm({
+    const { data, setData, patch, processing, errors, transform } = useForm({
         title: service.title || '',
         tagline: service.tagline || '',
         summary: service.summary || '',
@@ -59,8 +59,9 @@ function ServiceEditor({ service }) {
                         required
                         value={data.title}
                         onChange={(e) => setData('title', e.target.value)}
-                        className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[3px] text-[14px]"
+                        className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
                     />
+                    {errors.title && <p className="text-xs text-red-700">{errors.title}</p>}
                 </div>
                 <div className="space-y-1">
                     <label className="text-[12px] font-semibold">Tagline</label>
@@ -69,20 +70,34 @@ function ServiceEditor({ service }) {
                         required
                         value={data.tagline}
                         onChange={(e) => setData('tagline', e.target.value)}
-                        className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[3px] text-[14px]"
+                        className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
                     />
+                    {errors.tagline && <p className="text-xs text-red-700">{errors.tagline}</p>}
                 </div>
             </div>
 
             <div className="space-y-1">
-                <label className="text-[12px] font-semibold">Description</label>
+                <label className="text-[12px] font-semibold">Executive Summary</label>
+                <textarea
+                    rows={2}
+                    required
+                    value={data.summary}
+                    onChange={(e) => setData('summary', e.target.value)}
+                    className="w-full p-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
+                />
+                {errors.summary && <p className="text-xs text-red-700">{errors.summary}</p>}
+            </div>
+
+            <div className="space-y-1">
+                <label className="text-[12px] font-semibold">Full Description</label>
                 <textarea
                     rows={3}
                     required
                     value={data.description}
                     onChange={(e) => setData('description', e.target.value)}
-                    className="w-full p-3 border border-[#E3E6E2] rounded-[3px] text-[14px]"
+                    className="w-full p-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
                 />
+                {errors.description && <p className="text-xs text-red-700">{errors.description}</p>}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -93,8 +108,9 @@ function ServiceEditor({ service }) {
                         required
                         value={data.deliverables_text}
                         onChange={(e) => setData('deliverables_text', e.target.value)}
-                        className="w-full p-3 border border-[#E3E6E2] rounded-[3px] text-[13px]"
+                        className="w-full p-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
                     />
+                    {errors.deliverables && <p className="text-xs text-red-700">{errors.deliverables}</p>}
                 </div>
                 <div className="space-y-1">
                     <label className="text-[12px] font-semibold">Outcomes (one per line)</label>
@@ -103,15 +119,16 @@ function ServiceEditor({ service }) {
                         required
                         value={data.outcomes_text}
                         onChange={(e) => setData('outcomes_text', e.target.value)}
-                        className="w-full p-3 border border-[#E3E6E2] rounded-[3px] text-[13px]"
+                        className="w-full p-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
                     />
+                    {errors.outcomes && <p className="text-xs text-red-700">{errors.outcomes}</p>}
                 </div>
             </div>
 
             <button
                 type="submit"
                 disabled={processing}
-                className="inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-5 py-2.5 rounded-[3px] text-[13px] font-semibold hover:bg-[#0D2821] disabled:opacity-60 cursor-pointer"
+                className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-5 py-2.5 rounded-[2px] text-[13px] font-semibold hover:bg-[#0D2821] disabled:opacity-60 cursor-pointer"
             >
                 <Save className="w-4 h-4" />
                 {processing ? 'Saving...' : 'Save Pillar'}

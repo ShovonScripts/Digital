@@ -100,8 +100,12 @@ export default function Work({ caseStudies = [], initialCategory = 'all' }) {
                                 >
                                     <div className="relative aspect-[16/10] overflow-hidden bg-[#0E1116]">
                                         <img
-                                            src={item.thumbnail_path || '/images/ndc/hero-boardroom.jpg'}
+                                            src={item.thumbnail_path || '/images/ndc/work-brand-system.webp'}
                                             alt={item.title}
+                                            width="1248"
+                                            height="832"
+                                            loading="lazy"
+                                            decoding="async"
                                             className="w-full h-full object-cover ndc-img-zoom"
                                         />
                                         {item.video_url && (

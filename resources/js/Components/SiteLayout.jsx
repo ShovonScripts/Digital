@@ -319,7 +319,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                     <div className="pt-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#A1AAB5]">
                         <p>&copy; {new Date().getFullYear()} {companyName}. All rights reserved.</p>
                         <Link href="/admin/login" className="hover:text-white transition-colors">
-                            Client / Admin Portal
+                            Admin Sign In
                         </Link>
                     </div>
                 </div>

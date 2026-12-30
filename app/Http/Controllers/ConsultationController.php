@@ -3,8 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreConsultationRequest;
+use App\Mail\ConsultationConfirmationClientMail;
+use App\Mail\ConsultationReceivedAdminMail;
 use App\Models\ConsultationRequest;
+use App\Models\SiteSetting;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class ConsultationController extends Controller
 {
@@ -13,6 +18,26 @@ class ConsultationController extends Controller
         $data = $request->validated();
         unset($data['company_fax']);
 
+        $normalizedEmail = strtolower(trim($data['email']));
+        $normalizedCompany = trim($data['company_name']);
+        $normalizedBrief = trim($data['brief']);
+
+        // Idempotent 5-minute duplicate guard (prevents double-click / refresh duplicate leads & emails)
+        $existing = ConsultationRequest::query()
+            ->where('email', $normalizedEmail)
+            ->where('company_name', $normalizedCompany)
+            ->where('brief', $normalizedBrief)
+            ->where('created_at', '>=', now()->subMinutes(5))
+            ->latest('id')
+            ->first();
+
+        if ($existing) {
+            return back()->with([
+                'success' => 'Your Strategy Audit brief has already been logged. A senior consultant will respond within one business day.',
+                'reference_code' => $existing->reference_code,
+            ]);
+        }
+
         $websiteUrl = trim((string) ($data['website_url'] ?? ''));
         if ($websiteUrl !== '' && ! preg_match('#^https?://#i', $websiteUrl)) {
             $websiteUrl = 'https://'.$websiteUrl;
@@ -20,14 +45,32 @@ class ConsultationController extends Controller
 
         $inquiry = ConsultationRequest::create([
             ...$data,
+            'email' => $normalizedEmail,
+            'company_name' => $normalizedCompany,
+            'brief' => $normalizedBrief,
             'website_url' => $websiteUrl !== '' ? $websiteUrl : null,
             'reference_code' => ConsultationRequest::generateReferenceCode(),
             'status' => 'new',
             'ip_address' => $request->ip(),
         ]);
 
+        $site = SiteSetting::getAllCached();
+        $adminEmail = $site['contact_email'] ?? config('mail.from.address');
+
+        try {
+            if ($adminEmail) {
+                Mail::to($adminEmail)->send(new ConsultationReceivedAdminMail($inquiry, $site));
+            }
+            Mail::to($inquiry->email)->send(new ConsultationConfirmationClientMail($inquiry, $site));
+        } catch (\Throwable $e) {
+            Log::warning('Strategy Audit notification email failed to dispatch.', [
+                'reference_code' => $inquiry->reference_code,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return back()->with([
-            'success' => 'Your Strategy Audit brief has been received. A senior consultant will respond within one business day.',
+            'success' => 'Your Strategy Audit brief has been received. A confirmation email has been dispatched and a senior consultant will respond within one business day.',
             'reference_code' => $inquiry->reference_code,
         ]);
     }

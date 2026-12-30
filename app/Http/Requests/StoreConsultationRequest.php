@@ -17,7 +17,26 @@ class StoreConsultationRequest extends FormRequest
             'full_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:180'],
             'company_name' => ['required', 'string', 'max:150'],
-            'website_url' => ['nullable', 'string', 'max:255'],
+            'website_url' => [
+                'nullable',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $trimmed = trim((string) $value);
+                    if ($trimmed === '') {
+                        return;
+                    }
+                    if (preg_match('/^(javascript|data|vbscript|file):/i', $trimmed)) {
+                        $fail('Please enter a valid http or https website address.');
+
+                        return;
+                    }
+                    $candidate = preg_match('#^https?://#i', $trimmed) ? $trimmed : 'https://'.$trimmed;
+                    if (! filter_var($candidate, FILTER_VALIDATE_URL)) {
+                        $fail('Please enter a valid website URL (for example, yourcompany.co.uk).');
+                    }
+                },
+            ],
             'whatsapp_phone' => ['nullable', 'string', 'max:40'],
             'business_stage' => ['required', 'string', 'max:80'],
             'selected_disciplines' => ['required', 'array', 'min:1'],

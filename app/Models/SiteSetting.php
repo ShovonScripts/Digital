@@ -19,6 +19,11 @@ class SiteSetting extends Model
 
     public const CACHE_KEY = 'ndc_site_settings';
 
+    private const OPTIONAL_KEYS = [
+        'youtube_url',
+        'showreel_url',
+    ];
+
     public static function defaults(): array
     {
         return [
@@ -45,9 +50,19 @@ class SiteSetting extends Model
             }
 
             return Cache::remember(static::CACHE_KEY, now()->addHours(12), function () {
+                $defaults = static::defaults();
                 $stored = static::query()->pluck('value', 'key')->toArray();
 
-                return array_merge(static::defaults(), array_filter($stored, fn ($v) => $v !== null && $v !== ''));
+                $merged = $defaults;
+                foreach ($stored as $key => $val) {
+                    if (in_array($key, self::OPTIONAL_KEYS, true)) {
+                        $merged[$key] = (string) ($val ?? '');
+                    } elseif ($val !== null && $val !== '') {
+                        $merged[$key] = $val;
+                    }
+                }
+
+                return $merged;
             });
         } catch (\Throwable) {
             return static::defaults();

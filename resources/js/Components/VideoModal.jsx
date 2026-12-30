@@ -2,9 +2,10 @@ import React, { useEffect } from 'react';
 import { X, ExternalLink, Play } from 'lucide-react';
 
 function parseVideoUrl(url) {
-    if (!url) return { type: 'none' };
+    if (!url || !/^https?:\/\//i.test(url.trim())) return { type: 'none' };
+    const cleanUrl = url.trim();
 
-    const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    const ytMatch = cleanUrl.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
     if (ytMatch) {
         return {
             type: 'iframe',
@@ -12,7 +13,7 @@ function parseVideoUrl(url) {
         };
     }
 
-    const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+    const vimeoMatch = cleanUrl.match(/vimeo\.com\/(?:video\/)?(\d+)/);
     if (vimeoMatch) {
         return {
             type: 'iframe',
@@ -20,16 +21,16 @@ function parseVideoUrl(url) {
         };
     }
 
-    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
+    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(cleanUrl)) {
         return {
             type: 'video',
-            src: url,
+            src: cleanUrl,
         };
     }
 
     return {
         type: 'external',
-        src: url,
+        src: cleanUrl,
     };
 }
 

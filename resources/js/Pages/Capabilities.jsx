@@ -62,6 +62,10 @@ export default function Capabilities({ services = [] }) {
                                             <img
                                                 src={service.image_path}
                                                 alt={service.title}
+                                                width="1248"
+                                                height="832"
+                                                loading="lazy"
+                                                decoding="async"
                                                 className="w-full h-full object-cover"
                                             />
                                         </div>

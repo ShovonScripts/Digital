@@ -4,24 +4,32 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CaseStudy extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'slug',
         'title',
         'client_sector',
+        'client_name',
+        'client_website',
         'category',
         'disciplines',
+        'technologies',
         'summary',
         'challenge',
         'diagnosis',
         'execution',
+        'results',
         'metrics',
         'thumbnail_path',
         'video_url',
+        'seo_title',
+        'seo_description',
         'is_featured',
         'is_published',
         'sort_order',
@@ -31,11 +39,17 @@ class CaseStudy extends Model
     {
         return [
             'disciplines' => 'array',
+            'technologies' => 'array',
             'metrics' => 'array',
             'is_featured' => 'boolean',
             'is_published' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    public function images(): HasMany
+    {
+        return $this->hasMany(CaseStudyImage::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function scopePublished($query)

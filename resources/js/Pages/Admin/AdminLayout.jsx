@@ -6,20 +6,28 @@ import {
     Briefcase,
     Layers,
     HelpCircle,
+    Quote,
     Settings,
+    Shield,
+    Activity,
+    Users,
     ExternalLink,
     LogOut,
     CheckCircle2,
 } from 'lucide-react';
 import BrandLogo from '../../Components/BrandLogo';
 
-const ADMIN_NAV = [
-    { label: 'Overview', href: '/admin', icon: LayoutDashboard },
-    { label: 'Audit Leads', href: '/admin/leads', icon: Inbox },
-    { label: 'Work & Cases', href: '/admin/work', icon: Briefcase },
-    { label: 'Capabilities', href: '/admin/capabilities', icon: Layers },
-    { label: 'FAQs', href: '/admin/faqs', icon: HelpCircle },
-    { label: 'Site Settings', href: '/admin/settings', icon: Settings },
+const ALL_ADMIN_NAV = [
+    { label: 'Overview', href: '/admin', icon: LayoutDashboard, roles: ['super_admin', 'consultant', 'editor'] },
+    { label: 'Audit Leads', href: '/admin/leads', icon: Inbox, roles: ['super_admin', 'consultant'] },
+    { label: 'Work & Cases', href: '/admin/work', icon: Briefcase, roles: ['super_admin', 'editor'] },
+    { label: 'Capabilities', href: '/admin/capabilities', icon: Layers, roles: ['super_admin', 'editor'] },
+    { label: 'FAQs', href: '/admin/faqs', icon: HelpCircle, roles: ['super_admin', 'editor'] },
+    { label: 'Testimonials', href: '/admin/testimonials', icon: Quote, roles: ['super_admin', 'editor'] },
+    { label: 'Team', href: '/admin/users', icon: Users, roles: ['super_admin'] },
+    { label: 'Site Settings', href: '/admin/settings', icon: Settings, roles: ['super_admin'] },
+    { label: 'Audit Activity', href: '/admin/activity', icon: Activity, roles: ['super_admin'] },
+    { label: 'Account', href: '/admin/account', icon: Shield, roles: ['super_admin', 'consultant', 'editor'] },
 ];
 
 export default function AdminLayout({ title, subtitle, children }) {
@@ -27,6 +35,9 @@ export default function AdminLayout({ title, subtitle, children }) {
     const user = props.auth?.user;
     const flash = props.flash || {};
     const { post } = useForm({});
+
+    const role = user?.role || 'editor';
+    const navItems = ALL_ADMIN_NAV.filter((item) => item.roles.includes(role));
 
     const currentPath = url.split('?')[0];
     const isActive = (href) => {
@@ -45,14 +56,14 @@ export default function AdminLayout({ title, subtitle, children }) {
                 </div>
 
                 <nav className="flex-1 p-4 space-y-1">
-                    {ADMIN_NAV.map((item) => {
+                    {navItems.map((item) => {
                         const Icon = item.icon;
                         const active = isActive(item.href);
                         return (
                             <Link
                                 key={item.href}
                                 href={item.href}
-                                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-[3px] text-[14px] font-medium transition-colors ${
+                                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-[2px] text-[14px] font-medium transition-colors ${
                                     active
                                         ? 'bg-[#12352C] text-[#F7F8F6]'
                                         : 'text-[#A1AAB5] hover:text-white hover:bg-white/5'
@@ -75,13 +86,16 @@ export default function AdminLayout({ title, subtitle, children }) {
                         <ExternalLink className="w-4 h-4" />
                         View Live Site
                     </a>
-                    <div className="px-3.5 py-2 text-[12px] text-[#A1AAB5] truncate">
-                        {user?.email}
+                    <div className="px-3.5 py-1.5 space-y-0.5">
+                        <p className="text-[12px] text-[#F7F8F6] truncate">{user?.email}</p>
+                        <p className="text-[10px] uppercase tracking-[0.1em] text-[#C6923A]">
+                            {role.replace('_', ' ')}
+                        </p>
                     </div>
                     <button
                         type="button"
                         onClick={() => post('/admin/logout')}
-                        className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-[3px] text-[13px] font-medium text-[#E5B8B4] hover:bg-white/5 transition-colors cursor-pointer"
+                        className="ndc-press w-full flex items-center gap-2.5 px-3.5 py-2 rounded-[2px] text-[13px] font-medium text-[#E5B8B4] hover:bg-white/5 cursor-pointer"
                     >
                         <LogOut className="w-4 h-4" />
                         Sign Out
@@ -91,7 +105,6 @@ export default function AdminLayout({ title, subtitle, children }) {
 
             {/* Main Content */}
             <div className="flex-1 flex flex-col min-w-0">
-                {/* Mobile Top Navigation */}
                 <header className="lg:hidden bg-[#0E1116] text-[#F7F8F6] px-4 py-3 flex items-center justify-between border-b border-white/10">
                     <Link href="/admin">
                         <BrandLogo variant="light" showSubtitle={false} />
@@ -105,7 +118,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                     </button>
                 </header>
                 <nav className="lg:hidden flex overflow-x-auto bg-[#161B22] text-[#A1AAB5] border-b border-white/10 px-2">
-                    {ADMIN_NAV.map((item) => (
+                    {navItems.map((item) => (
                         <Link
                             key={item.href}
                             href={item.href}

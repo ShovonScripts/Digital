@@ -34,8 +34,11 @@ export default function About({ services = [], faqs = [] }) {
                     <div className="lg:col-span-5">
                         <div className="aspect-[3/2] overflow-hidden border border-white/15">
                             <img
-                                src="/images/ndc/hero-boardroom.jpg"
+                                src="/images/ndc/hero-boardroom.webp"
                                 alt="Nasir Digital Consultancy UK advisory boardroom"
+                                width="1248"
+                                height="832"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                             />
                         </div>

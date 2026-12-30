@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowRight, ArrowUpRight, Play, MessageSquare } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Play, MessageSquare, Star, BadgeCheck } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import EcosystemExplorer from '../Components/EcosystemExplorer';
 import VideoModal from '../Components/VideoModal';
@@ -77,7 +77,7 @@ const ENGAGEMENT_MODELS = [
     },
 ];
 
-export default function Home({ services = [], featuredWork = [], allWork = [] }) {
+export default function Home({ services = [], featuredWork = [], allWork = [], testimonials = [] }) {
     const { props } = usePage();
     const site = props.site || {};
     const [activeCategory, setActiveCategory] = useState('all');
@@ -102,7 +102,7 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
             open: true,
             title: 'NDC Production & Advisory Showcase',
             url: showreelUrl,
-            poster: '/images/ndc/pillar-video.jpg',
+            poster: '/images/ndc/pillar-video.webp',
         });
     };
 
@@ -111,10 +111,10 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
             <Head title="Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy & Integrated Execution" />
 
             {/* 1. SCULPTURAL ARCHITECTURAL HERO */}
-            <section className="bg-[#0E1116] text-[#F7F8F6] border-b border-white/10">
-                <div className="ndc-container pt-7 pb-14 lg:pt-9 lg:pb-16">
+            <section className="bg-[#0E1116] text-[#F7F8F6] border-b border-white/10 lg:min-h-[calc(100vh-72px)] flex flex-col justify-center">
+                <div className="ndc-container py-10 lg:py-14">
                     {/* Top Architectural Metadata Rail */}
-                    <div className="ndc-hero-enter flex flex-wrap items-center justify-between gap-3 pb-6 mb-8 lg:mb-10 border-b border-white/10 text-[12px] text-[#A1AAB5]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-6 mb-8 lg:mb-11 border-b border-white/10 text-[12px] text-[#A1AAB5]">
                         <span>Newcastle Upon Tyne, UK · Company No. {companyNumber}</span>
                         <span className="inline-flex items-center gap-2 text-[#F7F8F6]">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#C6923A]" />
@@ -124,17 +124,17 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
 
                     {/* Flush Top-to-Bottom Asymmetric Editorial Grid */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
-                        <div className="lg:col-span-6 flex flex-col justify-between space-y-8">
+                        <div className="lg:col-span-6 flex flex-col justify-between space-y-10">
                             <div className="space-y-6">
-                                <h1 className="ndc-hero-enter ndc-hero-delay-1 font-display text-[44px] sm:text-[54px] lg:text-[62px] font-normal leading-[1.03] tracking-[-0.025em] text-[#F7F8F6]">
+                                <h1 className="ndc-hero-enter font-display text-[44px] sm:text-[54px] lg:text-[64px] font-normal leading-[1.03] tracking-[-0.025em] text-[#F7F8F6]">
                                     Strategy <span className="italic text-[#D9AC5B]">first.</span> Everything digital, built in-house.
                                 </h1>
 
-                                <p className="ndc-hero-enter ndc-hero-delay-2 text-[17px] leading-[1.65] text-[#A1AAB5] max-w-[52ch]">
+                                <p className="text-[17px] leading-[1.65] text-[#A1AAB5] max-w-[52ch]">
                                     Nasir Digital Consultancy diagnoses what holds your business back — then unites dedicated video editors, graphic designers, software engineers, and marketers under one accountable UK-registered firm.
                                 </p>
 
-                                <div className="ndc-hero-enter ndc-hero-delay-3 flex flex-wrap items-center gap-6 pt-2">
+                                <div className="flex flex-wrap items-center gap-6 pt-2">
                                     <Link
                                         href="/audit"
                                         className="ndc-press inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-[#D9AC5B]"
@@ -153,7 +153,7 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
                             </div>
 
                             {/* Bottom Architectural Proof Ledger */}
-                            <div className="ndc-hero-enter ndc-hero-delay-3 pt-6 border-t border-white/10 grid grid-cols-3 gap-4 sm:gap-6 text-[13px]">
+                            <div className="pt-6 border-t border-white/10 grid grid-cols-3 gap-4 sm:gap-6 text-[13px]">
                                 <div>
                                     <p className="font-display text-xl sm:text-2xl text-[#F7F8F6]">5 Teams</p>
                                     <p className="text-[#A1AAB5] text-[12px] mt-0.5">Strategy to Marketing</p>
@@ -170,11 +170,15 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
                         </div>
 
                         {/* Right: Full-Height Editorial Frame with Apple-Style Floating Glass Bar */}
-                        <div className="lg:col-span-6 ndc-hero-enter ndc-hero-delay-2">
-                            <div className="relative group h-full min-h-[340px] lg:min-h-[470px] overflow-hidden border border-white/15 bg-[#161B22]">
+                        <div className="lg:col-span-6">
+                            <div className="relative group h-full min-h-[340px] lg:min-h-[520px] overflow-hidden border border-white/15 bg-[#161B22]">
                                 <img
-                                    src="/images/ndc/hero-boardroom.jpg"
+                                    src="/images/ndc/hero-boardroom.webp"
                                     alt="Nasir Digital Consultancy executive strategy boardroom in natural British daylight"
+                                    width="1248"
+                                    height="832"
+                                    fetchPriority="high"
+                                    decoding="async"
                                     className="w-full h-full object-cover ndc-img-zoom"
                                 />
                                 <div
@@ -344,8 +348,12 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
                         <article className="group grid grid-cols-1 lg:grid-cols-12 border border-white/10 bg-[#161B22] hover:border-[#C6923A]/45 transition-colors overflow-hidden">
                             <div className="lg:col-span-7 relative aspect-[16/10] lg:aspect-auto overflow-hidden bg-[#0E1116]">
                                 <img
-                                    src={leadProject.thumbnail_path || '/images/ndc/work-brand-system.jpg'}
+                                    src={leadProject.thumbnail_path || '/images/ndc/work-brand-system.webp'}
                                     alt={leadProject.title}
+                                    width="1248"
+                                    height="832"
+                                    loading="lazy"
+                                    decoding="async"
                                     className="w-full h-full object-cover ndc-img-zoom"
                                 />
                                 {leadProject.video_url && (
@@ -392,8 +400,8 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
                                             ))}
                                         </div>
                                     )}
-                                    <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-4">
-                                        <p className="text-[12px] text-[#A1AAB5] truncate">
+                                    <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                                        <p className="text-[12px] text-[#A1AAB5] leading-snug">
                                             {(leadProject.disciplines || []).join(' · ')}
                                         </p>
                                         <Link
@@ -419,8 +427,12 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
                                 >
                                     <div className="relative aspect-[3/2] overflow-hidden bg-[#0E1116]">
                                         <img
-                                            src={item.thumbnail_path || '/images/ndc/work-digital-platform.jpg'}
+                                            src={item.thumbnail_path || '/images/ndc/work-digital-platform.webp'}
                                             alt={item.title}
+                                            width="1248"
+                                            height="832"
+                                            loading="lazy"
+                                            decoding="async"
                                             className="w-full h-full object-cover ndc-img-zoom"
                                         />
                                         {item.video_url && (
@@ -600,6 +612,67 @@ export default function Home({ services = [], featuredWork = [], allWork = [] })
                     </div>
                 </div>
             </section>
+
+            {/* 5B. VERIFIED CLIENT TESTIMONIALS (Renders ONLY when verified + published endorsements exist) */}
+            {testimonials.length > 0 && (
+                <section className="bg-white py-16 md:py-22 border-t border-[#E3E6E2]">
+                    <div className="ndc-container space-y-10">
+                        <div className="space-y-3 max-w-2xl">
+                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
+                                Verified Client Perspectives
+                            </p>
+                            <h2 className="font-display text-3xl sm:text-4xl leading-[1.1] tracking-[-0.02em] text-[#0E1116]">
+                                Endorsed by the leadership teams we partner with.
+                            </h2>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {testimonials.slice(0, 6).map((item) => (
+                                <blockquote
+                                    key={item.id}
+                                    className="bg-[#F7F8F6] border border-[#E3E6E2] p-7 flex flex-col justify-between space-y-6"
+                                >
+                                    <div className="space-y-4">
+                                        {item.rating && (
+                                            <div className="flex items-center gap-1 text-[#C6923A]" aria-label={`Rated ${item.rating} out of 5`}>
+                                                {Array.from({ length: item.rating }).map((_, idx) => (
+                                                    <Star key={idx} className="w-3.5 h-3.5 fill-current" />
+                                                ))}
+                                            </div>
+                                        )}
+                                        <p className="font-display text-[19px] leading-[1.5] text-[#0E1116]">
+                                            &ldquo;{item.content}&rdquo;
+                                        </p>
+                                    </div>
+
+                                    <footer className="pt-4 border-t border-[#E3E6E2] flex items-center gap-3">
+                                        {item.avatar_path && (
+                                            <img
+                                                src={item.avatar_path}
+                                                alt={item.client_name}
+                                                width="40"
+                                                height="40"
+                                                loading="lazy"
+                                                decoding="async"
+                                                className="w-10 h-10 rounded-full object-cover border border-[#E3E6E2] shrink-0"
+                                            />
+                                        )}
+                                        <div className="min-w-0">
+                                            <p className="text-[14px] font-semibold text-[#0E1116] flex items-center gap-1.5">
+                                                <span className="truncate">{item.client_name}</span>
+                                                <BadgeCheck className="w-3.5 h-3.5 text-[#12352C] shrink-0" aria-label="Verified client" />
+                                            </p>
+                                            <p className="text-[12px] text-[#47505B] truncate">
+                                                {item.client_designation}, {item.company_name}
+                                            </p>
+                                        </div>
+                                    </footer>
+                                </blockquote>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            )}
 
             {/* 6. SCULPTURAL CLOSING MANDATE (PROPORTIONED BUTTONS) */}
             <section className="bg-[#12352C] text-[#F7F8F6] py-16 md:py-20">

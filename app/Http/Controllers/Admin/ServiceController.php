@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Service;
 use App\Services\PublicContentCache;
 use Illuminate\Http\RedirectResponse;
@@ -36,6 +37,7 @@ class ServiceController extends Controller
         ]);
 
         $service->update($validated);
+        AuditLog::record('service.updated', $service, ['title' => $service->title]);
         PublicContentCache::clear();
 
         return back()->with('success', "Capability \"{$service->title}\" updated.");

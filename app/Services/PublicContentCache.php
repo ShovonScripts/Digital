@@ -6,14 +6,19 @@ use App\Models\CaseStudy;
 use App\Models\Faq;
 use App\Models\Service;
 use App\Models\SiteSetting;
+use App\Models\Testimonial;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 class PublicContentCache
 {
     private const SERVICES_KEY = 'ndc_public_services';
+
     private const CASE_STUDIES_KEY = 'ndc_public_case_studies';
+
     private const FAQS_KEY = 'ndc_public_faqs';
+
+    private const TESTIMONIALS_KEY = 'ndc_public_testimonials';
 
     public static function services(): array
     {
@@ -60,11 +65,28 @@ class PublicContentCache
         }
     }
 
+    public static function testimonials(): array
+    {
+        try {
+            if (! Schema::hasTable('testimonials')) {
+                return [];
+            }
+
+            return Cache::remember(self::TESTIMONIALS_KEY, now()->addHours(12), function () {
+                return Testimonial::approvedPublic()->get()->toArray();
+            });
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     public static function clear(): void
     {
         Cache::forget(self::SERVICES_KEY);
         Cache::forget(self::CASE_STUDIES_KEY);
         Cache::forget(self::FAQS_KEY);
+        Cache::forget(self::TESTIMONIALS_KEY);
+        Cache::put('ndc_sitemap_version', ((int) Cache::get('ndc_sitemap_version', 1)) + 1, now()->addDays(30));
         SiteSetting::clearCache();
     }
 }
