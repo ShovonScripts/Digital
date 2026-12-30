@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\BlogCategory;
 use App\Models\CaseStudy;
 use App\Models\Faq;
 use App\Models\Service;
@@ -371,6 +372,18 @@ class DatabaseSeeder extends Seeder
 
         foreach ($faqs as $faq) {
             Faq::updateOrCreate(['question' => $faq['question']], $faq);
+        }
+
+        $blogCategories = [
+            ['slug' => 'digital-strategy', 'name' => 'Digital Strategy', 'description' => 'Commercial diagnostics, vendor consolidation, and 90-day growth governance.', 'sort_order' => 1],
+            ['slug' => 'video-creative', 'name' => 'Video & Creative', 'description' => 'Retention editing, commercial showreels, and paid-social creative systems.', 'sort_order' => 2],
+            ['slug' => 'brand-systems', 'name' => 'Brand Systems', 'description' => 'Executive identity architecture, typography, and enterprise positioning.', 'sort_order' => 3],
+            ['slug' => 'web-app-engineering', 'name' => 'Web & App Engineering', 'description' => 'Full-stack Laravel, React, Next.js, and conversion-focused web platforms.', 'sort_order' => 4],
+            ['slug' => 'growth-marketing', 'name' => 'Growth Marketing', 'description' => 'Attribution, paid acquisition, search visibility, and pipeline velocity.', 'sort_order' => 5],
+        ];
+
+        foreach ($blogCategories as $category) {
+            BlogCategory::updateOrCreate(['slug' => $category['slug']], $category);
         }
 
         PublicContentCache::clear();
