@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class TestimonialsTest extends TestCase
@@ -55,8 +56,10 @@ class TestimonialsTest extends TestCase
 
         $this->get('/')
             ->assertOk()
-            ->assertDontSee('Unverified Client', false)
-            ->assertDontSee('Draft Client', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Home')
+                ->has('testimonials', 0)
+            );
 
         // 3. Verified AND Published testimonial with WebP avatar DOES appear publicly
         $this->actingAs($admin)->post('/admin/testimonials', [
@@ -77,15 +80,26 @@ class TestimonialsTest extends TestCase
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('Hannah Mercer', false)
-            ->assertSee('Mercer Logistics UK', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Home')
+                ->has('testimonials', 1)
+                ->where('testimonials.0.client_name', 'Hannah Mercer')
+                ->where('testimonials.0.company_name', 'Mercer Logistics UK')
+            );
 
         // Archive hides it immediately; restore brings it back
         $this->actingAs($admin)->delete("/admin/testimonials/{$approved->id}")->assertRedirect();
-        $this->get('/')->assertDontSee('Hannah Mercer', false);
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('testimonials', 0));
 
         $this->actingAs($admin)->post("/admin/testimonials/{$approved->id}/restore")->assertRedirect();
-        $this->get('/')->assertSee('Hannah Mercer', false);
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('testimonials', 1)
+                ->where('testimonials.0.client_name', 'Hannah Mercer')
+            );
 
         $this->assertTrue(AuditLog::where('action', 'testimonial.created')->exists());
         $this->assertTrue(AuditLog::where('action', 'testimonial.deleted')->exists());
