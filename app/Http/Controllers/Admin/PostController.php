@@ -8,13 +8,11 @@ use App\Models\BlogCategory;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\ImageOptimizer;
-use App\Services\PublicContentCache;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -26,7 +24,7 @@ class PostController extends Controller
     {
         Gate::authorize('viewAny', Post::class);
 
-        $search = trim((string) $request->query('search', ''));
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
         $status = (string) $request->query('status', 'all');
         $showTrashed = $request->boolean('trashed');
 
@@ -47,8 +45,8 @@ class PostController extends Controller
             });
         }
 
-        $countsRow = Post::query()
-            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as draft, SUM(CASE WHEN status = 'scheduled' THEN 1 ELSE 0 END) as scheduled, SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) as published")
+        $countsRow = Post::withTrashed()
+            ->selectRaw("SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) as total, SUM(CASE WHEN deleted_at IS NULL AND status = 'draft' THEN 1 ELSE 0 END) as draft, SUM(CASE WHEN deleted_at IS NULL AND status = 'scheduled' THEN 1 ELSE 0 END) as scheduled, SUM(CASE WHEN deleted_at IS NULL AND status = 'published' THEN 1 ELSE 0 END) as published, SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) as trashed_count")
             ->first();
 
         return Inertia::render('Admin/Posts', [
@@ -73,7 +71,7 @@ class PostController extends Controller
                 'scheduled' => (int) ($countsRow->scheduled ?? 0),
                 'published' => (int) ($countsRow->published ?? 0),
             ],
-            'trashedCount' => Post::onlyTrashed()->count(),
+            'trashedCount' => (int) ($countsRow->trashed_count ?? 0),
         ])->withViewData([
             'seo' => ['title' => 'Insights & Blog | NDC Admin'],
         ]);
@@ -95,7 +93,8 @@ class PostController extends Controller
                 $request->file('featured_image'),
                 'uploads/insights',
                 1400,
-                84
+                84,
+                deferVariants: true
             );
         }
 
@@ -111,8 +110,6 @@ class PostController extends Controller
 
             return $post;
         });
-
-        PublicContentCache::clear();
 
         return back()->with('success', "Article \"{$created->title}\" created.");
     }
@@ -139,7 +136,8 @@ class PostController extends Controller
                 $request->file('featured_image'),
                 'uploads/insights',
                 1400,
-                84
+                84,
+                deferVariants: true
             );
             $oldImageToDelete = $this->extractSafeUploadedPath($post->featured_image_path);
             $data['featured_image_path'] = $newPath;
@@ -160,10 +158,8 @@ class PostController extends Controller
         });
 
         if ($oldImageToDelete) {
-            Storage::disk('public')->delete($oldImageToDelete);
+            ImageOptimizer::deleteWithVariants($oldImageToDelete);
         }
-
-        PublicContentCache::clear();
 
         return back()->with('success', "Article \"{$post->title}\" updated.");
     }
@@ -177,8 +173,6 @@ class PostController extends Controller
             $post->delete();
             AuditLog::record('post.deleted', $post, ['title' => $title]);
         });
-
-        PublicContentCache::clear();
 
         return back()->with('success', 'Article moved to archive.');
     }
@@ -194,8 +188,6 @@ class PostController extends Controller
             AuditLog::record('post.restored', $post, ['title' => $post->title]);
         });
 
-        PublicContentCache::clear();
-
         return back()->with('success', "Article \"{$post->title}\" restored.");
     }
 
@@ -210,9 +202,16 @@ class PostController extends Controller
         ]);
 
         $baseSlug = Str::slug($validated['name']) ?: 'category';
+        $takenSlugs = BlogCategory::query()
+            ->where(function ($q) use ($baseSlug) {
+                $q->where('slug', $baseSlug)->orWhere('slug', 'like', $baseSlug.'-%');
+            })
+            ->pluck('slug')
+            ->flip();
+
         $slug = $baseSlug;
         $counter = 2;
-        while (BlogCategory::where('slug', $slug)->exists()) {
+        while ($takenSlugs->has($slug)) {
             $slug = "{$baseSlug}-{$counter}";
             $counter++;
         }
@@ -233,8 +232,6 @@ class PostController extends Controller
             return $cat;
         });
 
-        PublicContentCache::clear();
-
         return back()->with('success', "Category \"{$category->name}\" created.");
     }
 
@@ -247,8 +244,6 @@ class PostController extends Controller
             $category->delete();
             AuditLog::record('blog_category.deleted', $category, ['name' => $name]);
         });
-
-        PublicContentCache::clear();
 
         return back()->with('success', 'Category removed.');
     }
@@ -290,15 +285,18 @@ class PostController extends Controller
     {
         $base = Str::slug($requestedSlug !== '' ? $requestedSlug : $title) ?: 'article';
         $base = Str::limit($base, 165, '');
+        $taken = Post::withTrashed()
+            ->where(function ($q) use ($base) {
+                $q->where('slug', $base)->orWhere('slug', 'like', $base.'-%');
+            })
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->pluck('slug')
+            ->flip();
+
         $candidate = $base;
         $counter = 2;
 
-        while (
-            Post::withTrashed()
-                ->where('slug', $candidate)
-                ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-                ->exists()
-        ) {
+        while ($taken->has($candidate)) {
             $candidate = "{$base}-{$counter}";
             $counter++;
         }

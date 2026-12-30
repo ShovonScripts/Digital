@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\CaseStudy;
 use App\Models\ConsultationRequest;
-use App\Models\Faq;
-use App\Models\Service;
 use App\Models\User;
+use App\Services\PublicContentCache;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,13 +27,17 @@ class DashboardController extends Controller
             'total_leads' => $canViewLeads ? (int) ($leadStats->total_leads ?? 0) : null,
             'new_leads' => $canViewLeads ? (int) ($leadStats->new_leads ?? 0) : null,
             'qualified_leads' => $canViewLeads ? (int) ($leadStats->qualified_leads ?? 0) : null,
-            'published_work' => CaseStudy::where('is_published', true)->count(),
-            'active_services' => Service::where('is_active', true)->count(),
-            'published_faqs' => Faq::where('is_published', true)->count(),
+            'published_work' => count(PublicContentCache::caseStudies()),
+            'active_services' => count(PublicContentCache::services()),
+            'published_faqs' => count(PublicContentCache::faqs()),
         ];
 
         $recentLeads = $canViewLeads
-            ? ConsultationRequest::query()->latest()->take(8)->get()
+            ? ConsultationRequest::query()
+                ->select(['id', 'reference_code', 'full_name', 'company_name', 'budget_tier', 'status', 'created_at'])
+                ->latest()
+                ->take(8)
+                ->get()
             : [];
 
         return Inertia::render('Admin/Dashboard', [

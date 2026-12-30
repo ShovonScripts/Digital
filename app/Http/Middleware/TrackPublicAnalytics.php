@@ -5,13 +5,15 @@ namespace App\Http\Middleware;
 use App\Models\PageView;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 class TrackPublicAnalytics
 {
     private const BOT_PATTERN = '/(googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot|sogou|exabot|facebot|facebookexternalhit|ia_archiver|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|twitterbot|linkedinbot|whatsapp|applebot|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|curl\/|wget\/|python-requests|go-http-client|headlesschrome)/i';
+
+    private static ?int $lastWarnedAt = null;
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -41,10 +43,6 @@ class TrackPublicAnalytics
                 }
             }
 
-            if (! Schema::hasTable('page_views')) {
-                return $response;
-            }
-
             $today = now()->toDateString();
             $salt = (string) config('app.key', 'ndc-analytics');
             $visitorHash = hash('sha256', $salt.'|'.$today.'|'.($request->ip() ?? '0.0.0.0').'|'.Str::limit((string) $request->userAgent(), 200, ''));
@@ -59,8 +57,16 @@ class TrackPublicAnalytics
                 'viewed_on' => $today,
                 'created_at' => now(),
             ]);
-        } catch (\Throwable) {
-            // Analytics must never interrupt public page rendering.
+        } catch (\Throwable $e) {
+            // Analytics must never interrupt public page rendering; throttle failure logs.
+            $now = time();
+            if (self::$lastWarnedAt === null || ($now - self::$lastWarnedAt) >= 300) {
+                self::$lastWarnedAt = $now;
+                Log::warning('analytics.track_failed', [
+                    'exception' => $e::class,
+                    'path' => Str::limit('/'.ltrim($request->path(), '/'), 120, ''),
+                ]);
+            }
         }
 
         return $response;
@@ -80,6 +86,8 @@ class TrackPublicAnalytics
             $request->is('admin') ||
             $request->is('admin/*') ||
             $request->is('up') ||
+            $request->is('health/*') ||
+            $request->is('telemetry/*') ||
             $request->is('robots.txt') ||
             $request->is('sitemap.xml') ||
             $request->is('storage/*') ||

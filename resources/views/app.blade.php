@@ -70,10 +70,30 @@
     <!-- Minimal Inline Geometric Favicon -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2312352C'/%3E%3Cpath d='M8 23V9h3.2l6.2 9.4V9h3v14h-3l-6.4-9.6V23H8z' fill='%23F7F8F6'/%3E%3Crect x='22' y='19' width='3' height='4' fill='%23C6923A'/%3E%3C/svg%3E">
 
-    <!-- Google Fonts: Newsreader + Plus Jakarta Sans -->
+    <!-- Google Fonts: Newsreader (trimmed variable opsz) + Plus Jakarta Sans — non-blocking load -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link
+        rel="preload"
+        as="style"
+        href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        onload="this.onload=null;this.rel='stylesheet'"
+    >
+    <noscript>
+        <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    </noscript>
+
+    @if(request()->routeIs('home'))
+    <link
+        rel="preload"
+        as="image"
+        type="image/avif"
+        href="{{ asset('images/ndc/hero-boardroom.avif') }}"
+        imagesrcset="{{ asset('images/ndc/hero-boardroom-480w.avif') }} 480w, {{ asset('images/ndc/hero-boardroom-800w.avif') }} 800w, {{ asset('images/ndc/hero-boardroom.avif') }} 1248w"
+        imagesizes="(min-width: 1024px) 50vw, 100vw"
+        fetchpriority="high"
+    >
+    @endif
 
     @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/app.jsx'])

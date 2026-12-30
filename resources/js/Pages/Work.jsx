@@ -1,8 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowUpRight, Play, Search } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
-import VideoModal from '../Components/VideoModal';
+import OptimizedImage from '../Components/OptimizedImage';
+import { ModalSkeleton } from '../Components/Skeletons';
+import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
+
+const VideoModal = lazy(() => import('../Components/VideoModal'));
 
 const CATEGORIES = [
     { key: 'all', label: 'All Disciplines' },
@@ -99,13 +103,13 @@ export default function Work({ caseStudies = [], initialCategory = 'all' }) {
                                     className="group ndc-card-lift bg-white border border-[#E3E6E2] hover:border-[#12352C] flex flex-col overflow-hidden"
                                 >
                                     <div className="relative aspect-[16/10] overflow-hidden bg-[#0E1116]">
-                                        <img
+                                        <OptimizedImage
                                             src={item.thumbnail_path || '/images/ndc/work-brand-system.webp'}
                                             alt={item.title}
                                             width="1248"
                                             height="832"
-                                            loading="lazy"
-                                            decoding="async"
+                                            sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                                            placeholder
                                             className="w-full h-full object-cover ndc-img-zoom"
                                         />
                                         {item.video_url && (
@@ -133,7 +137,7 @@ export default function Work({ caseStudies = [], initialCategory = 'all' }) {
                                                 {item.client_sector}
                                             </p>
                                             <h2 className="font-display text-2xl leading-snug text-[#0E1116]">
-                                                <Link href={`/work/${item.slug}`} className="hover:text-[#12352C] transition-colors">
+                                                <Link href={`/work/${item.slug}`} prefetch className="hover:text-[#12352C] transition-colors">
                                                     {item.title}
                                                 </Link>
                                             </h2>
@@ -162,13 +166,19 @@ export default function Work({ caseStudies = [], initialCategory = 'all' }) {
                 </div>
             </section>
 
-            <VideoModal
-                isOpen={videoState.open}
-                onClose={() => setVideoState((prev) => ({ ...prev, open: false }))}
-                title={videoState.title}
-                videoUrl={videoState.url}
-                poster={videoState.poster}
-            />
+            {videoState.open && (
+                <ModalErrorBoundary tone="dark" onClose={() => setVideoState((prev) => ({ ...prev, open: false }))}>
+                    <Suspense fallback={<ModalSkeleton variant="video" label="Loading video preview..." />}>
+                        <VideoModal
+                            isOpen={videoState.open}
+                            onClose={() => setVideoState((prev) => ({ ...prev, open: false }))}
+                            title={videoState.title}
+                            videoUrl={videoState.url}
+                            poster={videoState.poster}
+                        />
+                    </Suspense>
+                </ModalErrorBoundary>
+            )}
         </SiteLayout>
     );
 }

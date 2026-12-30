@@ -1,8 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Play, X } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
-import VideoModal from '../Components/VideoModal';
+import OptimizedImage from '../Components/OptimizedImage';
+import { ModalSkeleton } from '../Components/Skeletons';
+import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
+
+const VideoModal = lazy(() => import('../Components/VideoModal'));
 
 export default function CaseStudyShow({ caseStudy, related = [] }) {
     const [videoOpen, setVideoOpen] = useState(false);
@@ -97,12 +101,13 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                 <div className="ndc-container space-y-14">
                     {/* Hero Image & Video Trigger */}
                     <div className="relative aspect-[16/9] max-h-[560px] w-full overflow-hidden border border-[#E3E6E2] bg-[#0E1116]">
-                        <img
+                        <OptimizedImage
                             src={caseStudy.thumbnail_path || '/images/ndc/work-brand-system.webp'}
                             alt={caseStudy.title}
                             width="1248"
                             height="832"
-                            decoding="async"
+                            sizes="(min-width: 1280px) 1200px, 100vw"
+                            priority
                             className="w-full h-full object-cover"
                         />
                         {caseStudy.video_url && (
@@ -199,11 +204,13 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                                         className="group text-left bg-white border border-[#E3E6E2] hover:border-[#12352C] overflow-hidden cursor-pointer"
                                     >
                                         <div className="aspect-[3/2] overflow-hidden bg-[#0E1116]">
-                                            <img
+                                            <OptimizedImage
                                                 src={img.image_path}
-                                                alt={img.alt_text || caseStudy.title}
-                                                loading="lazy"
-                                                decoding="async"
+                                                alt={img.alt_text || `${caseStudy.title} deliverable preview`}
+                                                width="1200"
+                                                height="800"
+                                                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                                                placeholder
                                                 className="w-full h-full object-cover ndc-img-zoom"
                                             />
                                         </div>
@@ -283,9 +290,14 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                             </button>
                         </div>
                         <div className="relative bg-black border border-white/15">
-                            <img
+                            <OptimizedImage
                                 src={gallery[lightboxIdx].image_path}
                                 alt={gallery[lightboxIdx].alt_text || caseStudy.title}
+                                width="1280"
+                                height="853"
+                                sizes="(min-width: 1024px) 1024px, 100vw"
+                                priority
+                                pictureClassName="block w-full"
                                 className="w-full max-h-[75vh] object-contain mx-auto"
                             />
                             {gallery.length > 1 && (
@@ -313,13 +325,19 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                 </div>
             )}
 
-            <VideoModal
-                isOpen={videoOpen}
-                onClose={() => setVideoOpen(false)}
-                title={caseStudy.title}
-                videoUrl={caseStudy.video_url}
-                poster={caseStudy.thumbnail_path}
-            />
+            {videoOpen && (
+                <ModalErrorBoundary tone="dark" onClose={() => setVideoOpen(false)}>
+                    <Suspense fallback={<ModalSkeleton variant="video" label="Loading video player..." />}>
+                        <VideoModal
+                            isOpen={videoOpen}
+                            onClose={() => setVideoOpen(false)}
+                            title={caseStudy.title}
+                            videoUrl={caseStudy.video_url}
+                            poster={caseStudy.thumbnail_path}
+                        />
+                    </Suspense>
+                </ModalErrorBoundary>
+            )}
         </SiteLayout>
     );
 }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 function isSafeHref(url) {
     if (!url || typeof url !== 'string') return false;
@@ -79,7 +79,7 @@ function renderInline(text, keyPrefix = 'in') {
     return parts.length > 0 ? parts : text;
 }
 
-export default function RichContent({ content = '', className = '' }) {
+function parseBlocks(content) {
     const lines = String(content || '').replace(/\r\n?/g, '\n').split('\n');
     const blocks = [];
     let i = 0;
@@ -223,6 +223,12 @@ export default function RichContent({ content = '', className = '' }) {
             </p>
         );
     }
+
+    return blocks;
+}
+
+export default function RichContent({ content = '', className = '' }) {
+    const blocks = useMemo(() => parseBlocks(content), [content]);
 
     return <div className={`ndc-prose ${className}`}>{blocks}</div>;
 }

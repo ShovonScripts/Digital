@@ -1,14 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowRight, FileSignature, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowRight, FileSignature, Loader2, Plus, Printer, Search, Trash2, X } from 'lucide-react';
 import AdminLayout from './AdminLayout';
-
-const SYMBOLS = { GBP: '£', USD: '$', EUR: '€', BDT: '৳' };
-
-function formatMoney(minor, currency = 'GBP') {
-    const sym = SYMBOLS[currency] || `${currency} `;
-    return `${sym}${(Number(minor || 0) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import { ListRowsSkeleton } from '../../Components/Skeletons';
+import { EmptyState, ErrorBanner } from '../../Components/AsyncState';
+import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
+import { formatMoney } from '../../lib/formatters';
 
 const STATUS_BADGES = {
     draft: 'bg-[#F1F3F2] text-[#47505B] border-[#D6DBD8]',
@@ -30,7 +27,19 @@ export default function Proposals({
     canCreate = false,
 }) {
     const [showForm, setShowForm] = useState(false);
-    const [search, setSearch] = useState(filters.search || '');
+
+    const { search, setSearch, isSearching, searchError, retrySearch, clearSearchError, triggerSearch, triggerFilter } = useDebouncedSearch({
+        endpoint: '/admin/proposals',
+        initialSearch: filters.search || '',
+        only: ['proposals', 'stats', 'filters'],
+        defaults: { status: 'all' },
+        delay: 350,
+        getParams: (normalizedSearch, overrides = {}) => ({
+            search: normalizedSearch,
+            status: overrides.status !== undefined ? overrides.status : filters.status || 'all',
+            client_id: overrides.client_id !== undefined ? overrides.client_id : filters.client_id || '',
+        }),
+    });
 
     const form = useForm({
         client_id: clients[0]?.id ? String(clients[0].id) : '',
@@ -80,13 +89,7 @@ export default function Proposals({
     };
 
     const navigate = (overrides = {}) => {
-        const params = {
-            search: overrides.search !== undefined ? overrides.search : search,
-            status: overrides.status !== undefined ? overrides.status : filters.status || 'all',
-        };
-        if (params.status === 'all') delete params.status;
-        if (!params.search) delete params.search;
-        router.get('/admin/proposals', params, { preserveScroll: true });
+        triggerFilter(overrides);
     };
 
     const submitCreate = (e) => {
@@ -152,11 +155,15 @@ export default function Proposals({
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
-                            navigate({ search });
+                            triggerSearch();
                         }}
                         className="relative"
                     >
-                        <Search className="w-4 h-4 text-[#8C96A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        {isSearching ? (
+                            <Loader2 className="w-4 h-4 text-[#12352C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none animate-spin" />
+                        ) : (
+                            <Search className="w-4 h-4 text-[#8C96A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        )}
                         <input
                             type="search"
                             value={search}
@@ -384,16 +391,32 @@ export default function Proposals({
                 </form>
             )}
 
-            {rows.length === 0 ? (
-                <div className="bg-white border border-[#E3E6E2] p-12 text-center space-y-3">
-                    <FileSignature className="w-8 h-8 text-[#C6923A] mx-auto" />
-                    <h3 className="font-display text-2xl text-[#0E1116]">No proposals created yet</h3>
-                    <p className="text-[14px] text-[#5B6470] max-w-md mx-auto">
-                        {clients.length === 0
-                            ? 'Register or convert a Client in Client CRM first, then create itemized proposals here.'
-                            : 'Click "New Proposal" to draft an executive scope and quotation.'}
-                    </p>
-                </div>
+            <ErrorBanner message={searchError} onRetry={retrySearch} onDismiss={clearSearchError} />
+
+            {isSearching ? (
+                <ListRowsSkeleton rows={Math.min(5, Math.max(3, rows.length || 4))} label="Loading proposals..." />
+            ) : rows.length === 0 ? (
+                <EmptyState
+                    icon={FileSignature}
+                    title={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? 'No proposals match your current filters'
+                            : 'No proposals created yet'
+                    }
+                    description={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? 'Try adjusting or clearing your search query and status filter.'
+                            : clients.length === 0
+                              ? 'Register or convert a Client in Client CRM first, then create itemized proposals here.'
+                              : 'Click "New Proposal" to draft an executive scope and quotation.'
+                    }
+                    actionLabel={filters.search || (filters.status && filters.status !== 'all') ? 'Clear filters' : undefined}
+                    onAction={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? () => navigate({ search: '', status: 'all' })
+                            : undefined
+                    }
+                />
             ) : (
                 <div className="bg-white border border-[#E3E6E2] divide-y divide-[#ECEEEB]">
                     {rows.map((p) => (

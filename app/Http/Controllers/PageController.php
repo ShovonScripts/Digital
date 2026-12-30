@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CaseStudy;
 use App\Models\SiteSetting;
 use App\Services\PublicContentCache;
 use Illuminate\Http\Request;
@@ -15,21 +14,14 @@ class PageController extends Controller
     {
         $site = SiteSetting::getAllCached();
         $services = PublicContentCache::services();
-        $caseStudies = collect(PublicContentCache::caseStudies());
-        $workLimit = max(2, min(6, (int) ($site['homepage_work_limit'] ?? 4)));
-
-        $featured = $caseStudies->where('is_featured', true)->values();
-        if ($featured->isEmpty()) {
-            $featured = $caseStudies->take($workLimit)->values();
-        }
+        $caseStudyCards = PublicContentCache::caseStudyCards();
 
         $showTestimonials = ($site['homepage_show_testimonials'] ?? '1') === '1';
         $showInsights = ($site['homepage_show_insights'] ?? '1') === '1';
 
         return Inertia::render('Home', [
             'services' => $services,
-            'featuredWork' => $featured,
-            'allWork' => $caseStudies->values(),
+            'allWork' => $caseStudyCards,
             'testimonials' => $showTestimonials ? PublicContentCache::testimonials() : [],
             'latestInsights' => $showInsights ? PublicContentCache::latestPosts(3) : [],
         ])->withViewData([
@@ -59,7 +51,7 @@ class PageController extends Controller
     public function work(Request $request): Response
     {
         return Inertia::render('Work', [
-            'caseStudies' => PublicContentCache::caseStudies(),
+            'caseStudies' => PublicContentCache::caseStudyCards(),
             'initialCategory' => (string) $request->query('category', 'all'),
         ])->withViewData([
             'seo' => [
@@ -73,20 +65,23 @@ class PageController extends Controller
 
     public function caseStudy(string $slug): Response
     {
-        $caseStudy = CaseStudy::published()->with('images')->where('slug', $slug)->firstOrFail();
+        $caseStudy = PublicContentCache::caseStudyBySlug($slug);
+        abort_if($caseStudy === null, 404);
 
-        $related = CaseStudy::published()
-            ->where('id', '!=', $caseStudy->id)
+        $related = collect(PublicContentCache::caseStudyCards())
+            ->where('id', '!=', $caseStudy['id'])
             ->take(3)
-            ->get();
+            ->values()
+            ->all();
 
         $ogImage = asset('images/ndc/hero-boardroom.jpg');
-        if ($caseStudy->thumbnail_path) {
-            $jpgTwin = preg_replace('/\.webp$/i', '.jpg', $caseStudy->thumbnail_path);
-            if ($jpgTwin !== $caseStudy->thumbnail_path && file_exists(public_path(ltrim($jpgTwin, '/')))) {
+        if (! empty($caseStudy['thumbnail_path'])) {
+            $thumb = (string) $caseStudy['thumbnail_path'];
+            $jpgTwin = preg_replace('/\.webp$/i', '.jpg', $thumb);
+            if ($jpgTwin !== $thumb && file_exists(public_path(ltrim($jpgTwin, '/')))) {
                 $ogImage = url($jpgTwin);
             } else {
-                $ogImage = url($caseStudy->thumbnail_path);
+                $ogImage = url($thumb);
             }
         }
 
@@ -95,8 +90,8 @@ class PageController extends Controller
             'related' => $related,
         ])->withViewData([
             'seo' => [
-                'title' => $caseStudy->seo_title ?: ($caseStudy->title.' | NDC Case Blueprint'),
-                'description' => $caseStudy->seo_description ?: $caseStudy->summary,
+                'title' => ($caseStudy['seo_title'] ?? null) ?: ($caseStudy['title'].' | NDC Case Blueprint'),
+                'description' => ($caseStudy['seo_description'] ?? null) ?: ($caseStudy['summary'] ?? ''),
                 'image' => $ogImage,
                 'type' => 'article',
             ],
@@ -120,18 +115,7 @@ class PageController extends Controller
     public function about(): Response
     {
         $faqs = PublicContentCache::faqs();
-        $faqJsonLd = [
-            '@context' => 'https://schema.org',
-            '@type' => 'FAQPage',
-            'mainEntity' => collect($faqs)->map(fn ($faq) => [
-                '@type' => 'Question',
-                'name' => $faq['question'],
-                'acceptedAnswer' => [
-                    '@type' => 'Answer',
-                    'text' => $faq['answer'],
-                ],
-            ])->values()->all(),
-        ];
+        $faqJsonLd = PublicContentCache::faqJsonLd();
 
         return Inertia::render('About', [
             'services' => PublicContentCache::services(),
@@ -178,7 +162,6 @@ class PageController extends Controller
         return Inertia::render('Legal', [
             'slug' => $slug,
             'title' => $titles[$slug],
-            'site' => $site,
         ])->withViewData([
             'seo' => [
                 'title' => $titles[$slug].' | Nasir Digital Consultancy (NDC)',

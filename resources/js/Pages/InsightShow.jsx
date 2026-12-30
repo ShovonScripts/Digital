@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, ArrowUpRight, Calendar, Clock, Tag, User } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
+import OptimizedImage from '../Components/OptimizedImage';
 import RichContent from '../Components/RichContent';
 
 function formatDate(dateString) {
@@ -86,9 +87,14 @@ export default function InsightShow({ post, related = [] }) {
                     {/* Featured Image */}
                     {post.featured_image_path && (
                         <figure className="my-10 bg-[#0E1116] border border-[#E3E6E2] overflow-hidden">
-                            <img
+                            <OptimizedImage
                                 src={post.featured_image_path}
                                 alt={post.title}
+                                width="1400"
+                                height="788"
+                                sizes="(min-width: 1024px) 896px, 100vw"
+                                priority
+                                pictureClassName="block w-full"
                                 className="w-full max-h-[520px] object-cover"
                             />
                         </figure>
@@ -180,7 +186,7 @@ export default function InsightShow({ post, related = [] }) {
                                             <span>{item.reading_time_minutes || 1} min read</span>
                                         </div>
                                         <h3 className="font-display text-xl text-[#0E1116] leading-snug">
-                                            <Link href={`/insights/${item.slug}`} className="hover:text-[#12352C]">
+                                            <Link href={`/insights/${item.slug}`} prefetch className="hover:text-[#12352C]">
                                                 {item.title}
                                             </Link>
                                         </h3>

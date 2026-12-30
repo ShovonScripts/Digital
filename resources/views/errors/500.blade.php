@@ -18,6 +18,10 @@
         <p class="code">Error 500 · Nasir Digital Consultancy</p>
         <h1>Something interrupted this request.</h1>
         <p>Our team has been notified via system logs. Please retry in a moment or contact info@ndc-agency.co.uk directly.</p>
+        @php($refId = request()?->attributes?->get('request_id'))
+        @if($refId)
+        <p style="font-size: 12px; color: #7C8794; margin: -12px 0 24px; font-family: ui-monospace, monospace;">Reference ID: {{ $refId }}</p>
+        @endif
         <a href="/">Return Home</a>
     </main>
 </body>

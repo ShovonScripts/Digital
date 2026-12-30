@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BlogCategory;
 use App\Models\Post;
 use App\Models\SiteSetting;
+use App\Services\PublicContentCache;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -13,11 +14,24 @@ class InsightController extends Controller
 {
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->query('search', ''));
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
         $categorySlug = trim((string) $request->query('category', ''));
         $tag = trim((string) $request->query('tag', ''));
 
         $query = Post::live()
+            ->select([
+                'id',
+                'category_id',
+                'author_id',
+                'title',
+                'slug',
+                'excerpt',
+                'featured_image_path',
+                'tags',
+                'published_at',
+                'created_at',
+                'reading_time_minutes',
+            ])
             ->with(['category:id,name,slug', 'author:id,name']);
 
         if ($search !== '') {
@@ -40,23 +54,8 @@ class InsightController extends Controller
 
         $posts = $query->paginate(9)->withQueryString();
 
-        $categories = BlogCategory::query()
-            ->withCount(['posts' => fn ($q) => $q->live()])
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get(['id', 'name', 'slug', 'description']);
-
-        $availableTags = Post::live()
-            ->whereNotNull('tags')
-            ->pluck('tags')
-            ->flatten()
-            ->filter(fn ($item) => is_string($item) && trim($item) !== '')
-            ->map(fn ($item) => trim($item))
-            ->unique()
-            ->sort()
-            ->values()
-            ->take(24)
-            ->all();
+        $categories = PublicContentCache::insightCategories();
+        $availableTags = PublicContentCache::insightTags();
 
         return Inertia::render('Insights', [
             'posts' => $posts,
@@ -80,44 +79,28 @@ class InsightController extends Controller
 
     public function show(string $slug): Response
     {
-        $post = Post::live()
-            ->with(['category:id,name,slug', 'author:id,name'])
-            ->where('slug', $slug)
-            ->firstOrFail();
+        $post = PublicContentCache::postBySlug($slug);
+        abort_if($post === null, 404);
 
-        $related = collect();
-
-        if ($post->category_id) {
-            $related = Post::live()
-                ->with(['category:id,name,slug', 'author:id,name'])
-                ->where('id', '!=', $post->id)
-                ->where('category_id', $post->category_id)
-                ->take(3)
-                ->get();
-        }
-
-        if ($related->count() < 3) {
-            $excludeIds = $related->pluck('id')->push($post->id)->all();
-            $fallback = Post::live()
-                ->with(['category:id,name,slug', 'author:id,name'])
-                ->whereNotIn('id', $excludeIds)
-                ->take(3 - $related->count())
-                ->get();
-            $related = $related->concat($fallback);
-        }
+        $related = PublicContentCache::relatedPosts(
+            (int) $post['id'],
+            isset($post['category_id']) ? (int) $post['category_id'] : null,
+            3
+        );
 
         $site = SiteSetting::getAllCached();
-        $canonical = $post->canonical_url ?: url('/insights/'.$post->slug);
-        $ogImage = $post->featured_image_path ? url($post->featured_image_path) : asset('images/ndc/hero-boardroom.jpg');
-        $publishedIso = ($post->published_at ?? $post->created_at)?->toIso8601String();
-        $modifiedIso = $post->updated_at?->toIso8601String();
-        $authorName = $post->author?->name ?? 'NDC Editorial Desk';
+        $canonical = ($post['canonical_url'] ?? null) ?: url('/insights/'.$post['slug']);
+        $ogImage = ! empty($post['featured_image_path']) ? url($post['featured_image_path']) : asset('images/ndc/hero-boardroom.jpg');
+        $publishedRaw = $post['published_at'] ?? $post['created_at'] ?? null;
+        $publishedIso = $publishedRaw ? Carbon::parse($publishedRaw)->toIso8601String() : null;
+        $modifiedIso = ! empty($post['updated_at']) ? Carbon::parse($post['updated_at'])->toIso8601String() : null;
+        $authorName = $post['author']['name'] ?? 'NDC Editorial Desk';
 
         $articleJsonLd = [
             '@context' => 'https://schema.org',
             '@type' => 'Article',
-            'headline' => $post->title,
-            'description' => $post->seo_description ?: $post->excerpt,
+            'headline' => $post['title'],
+            'description' => ($post['seo_description'] ?? null) ?: ($post['excerpt'] ?? ''),
             'image' => [$ogImage],
             'datePublished' => $publishedIso,
             'dateModified' => $modifiedIso,
@@ -138,12 +121,12 @@ class InsightController extends Controller
 
         return Inertia::render('InsightShow', [
             'post' => $post,
-            'related' => $related->values(),
+            'related' => $related,
             'canonicalUrl' => $canonical,
         ])->withViewData([
             'seo' => [
-                'title' => $post->seo_title ?: ($post->title.' | NDC Insights'),
-                'description' => $post->seo_description ?: $post->excerpt,
+                'title' => ($post['seo_title'] ?? null) ?: ($post['title'].' | NDC Insights'),
+                'description' => ($post['seo_description'] ?? null) ?: ($post['excerpt'] ?? ''),
                 'image' => $ogImage,
                 'type' => 'article',
                 'canonical' => $canonical,

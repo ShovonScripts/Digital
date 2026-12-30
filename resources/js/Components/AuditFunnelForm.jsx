@@ -87,6 +87,7 @@ export default function AuditFunnelForm({ preselectedService = '', preselectedMo
         brief: preselectedModel ? `Engagement interest: ${preselectedModel}. ` : '',
         preferred_channel: 'email',
         company_fax: '',
+        _form_started_at: Date.now(),
     });
 
     const toggleDiscipline = (discipline) => {

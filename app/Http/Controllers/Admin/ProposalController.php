@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\Proposal;
+use App\Models\ProposalItem;
 use App\Models\SiteSetting;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
@@ -24,11 +25,26 @@ class ProposalController extends Controller
     {
         Gate::authorize('viewAny', Proposal::class);
 
-        $search = trim((string) $request->query('search', ''));
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
         $status = (string) $request->query('status', 'all');
         $clientId = $request->query('client_id');
 
         $query = Proposal::query()
+            ->select([
+                'id',
+                'proposal_number',
+                'version',
+                'client_id',
+                'created_by',
+                'title',
+                'currency',
+                'total_minor',
+                'status',
+                'valid_until',
+                'sent_at',
+                'created_at',
+                'updated_at',
+            ])
             ->with(['client:id,client_code,company_name,currency', 'creator:id,name'])
             ->latest('id');
 
@@ -108,7 +124,7 @@ class ProposalController extends Controller
                 'valid_until' => $validated['valid_until'] ?? now()->addDays(14)->toDateString(),
             ]);
 
-            $created->items()->createMany($calc['items']);
+            $this->insertProposalItems($created, $calc['items']);
 
             AuditLog::record('proposal.created', $created, [
                 'proposal_number' => $created->proposal_number,
@@ -177,7 +193,7 @@ class ProposalController extends Controller
             ]);
 
             $proposal->items()->delete();
-            $proposal->items()->createMany($calc['items']);
+            $this->insertProposalItems($proposal, $calc['items']);
 
             AuditLog::record('proposal.updated', $proposal, [
                 'proposal_number' => $proposal->proposal_number,
@@ -198,7 +214,7 @@ class ProposalController extends Controller
 
         Gate::authorize('send', $proposal);
 
-        if ($proposal->items()->count() === 0) {
+        if ($proposal->items()->doesntExist()) {
             throw ValidationException::withMessages([
                 'items' => 'Add at least one pricing line item before sending this proposal.',
             ]);
@@ -261,7 +277,8 @@ class ProposalController extends Controller
                 'valid_until' => now()->addDays(14)->toDateString(),
             ]);
 
-            $copy->items()->createMany(
+            $this->insertProposalItems(
+                $copy,
                 $proposal->items->map(fn ($item) => [
                     'title' => $item->title,
                     'description' => $item->description,
@@ -308,6 +325,28 @@ class ProposalController extends Controller
         });
 
         return redirect()->route('admin.proposals.index')->with('success', "Proposal {$proposal->proposal_number} archived.");
+    }
+
+    private function insertProposalItems(Proposal $proposal, array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+
+        $now = now();
+        $rows = array_map(fn (array $item) => [
+            'proposal_id' => $proposal->id,
+            'title' => $item['title'],
+            'description' => $item['description'] ?? null,
+            'quantity' => $item['quantity'],
+            'unit_price_minor' => $item['unit_price_minor'],
+            'line_total_minor' => $item['line_total_minor'],
+            'sort_order' => $item['sort_order'],
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $items);
+
+        ProposalItem::insert($rows);
     }
 
     private function validateProposal(Request $request, bool $isUpdate = false): array

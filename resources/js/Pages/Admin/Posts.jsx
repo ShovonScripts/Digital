@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     Archive,
@@ -12,12 +12,17 @@ import {
     Plus,
     RotateCcw,
     Save,
+    Loader2,
     Search,
     Trash2,
     X,
 } from 'lucide-react';
 import AdminLayout from './AdminLayout';
-import RichContent from '../../Components/RichContent';
+import { ArticlePreviewSkeleton, ListRowsSkeleton } from '../../Components/Skeletons';
+import { EmptyState, ErrorBanner } from '../../Components/AsyncState';
+import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
+
+const RichContent = lazy(() => import('../../Components/RichContent'));
 
 const STATUS_BADGES = {
     published: 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]',
@@ -74,8 +79,20 @@ export default function Posts({
     const [showForm, setShowForm] = useState(false);
     const [showCategories, setShowCategories] = useState(false);
     const [previewMode, setPreviewMode] = useState(false);
-    const [search, setSearch] = useState(filters.search || '');
     const contentRef = useRef(null);
+
+    const { search, setSearch, isSearching, searchError, retrySearch, clearSearchError, triggerSearch, triggerFilter } = useDebouncedSearch({
+        endpoint: '/admin/insights',
+        initialSearch: filters.search || '',
+        only: ['posts', 'counts', 'trashedCount', 'filters'],
+        defaults: { status: 'all' },
+        delay: 350,
+        getParams: (normalizedSearch, overrides = {}) => ({
+            search: normalizedSearch,
+            status: overrides.status !== undefined ? overrides.status : filters.status || 'all',
+            trashed: overrides.trashed !== undefined ? overrides.trashed : filters.trashed ? '1' : '',
+        }),
+    });
 
     const defaultAuthorId = authors[0]?.id ? String(authors[0].id) : '';
     const form = useForm(emptyPostForm(defaultAuthorId));
@@ -159,15 +176,7 @@ export default function Posts({
     };
 
     const navigateFilters = (overrides = {}) => {
-        const params = {
-            search: overrides.search !== undefined ? overrides.search : search,
-            status: overrides.status !== undefined ? overrides.status : filters.status || 'all',
-            trashed: overrides.trashed !== undefined ? overrides.trashed : filters.trashed ? '1' : '',
-        };
-        if (params.status === 'all') delete params.status;
-        if (!params.search) delete params.search;
-        if (!params.trashed) delete params.trashed;
-        router.get('/admin/insights', params, { preserveScroll: true });
+        triggerFilter(overrides);
     };
 
     const handleDelete = (post) => {
@@ -556,7 +565,9 @@ export default function Posts({
 
                         {previewMode ? (
                             <div className="min-h-[260px] p-6 bg-[#F7F8F6] border border-[#D4D9D5] rounded-[2px]">
-                                <RichContent content={form.data.content || '_Nothing written yet._'} />
+                                <Suspense fallback={<ArticlePreviewSkeleton />}>
+                                    <RichContent content={form.data.content || '_Nothing written yet._'} />
+                                </Suspense>
                             </div>
                         ) : (
                             <textarea
@@ -642,12 +653,16 @@ export default function Posts({
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
-                    navigateFilters({ search });
+                    triggerSearch();
                 }}
                 className="flex items-center gap-2 max-w-md"
             >
                 <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-[#8C96A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    {isSearching ? (
+                        <Loader2 className="w-4 h-4 text-[#12352C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none animate-spin" />
+                    ) : (
+                        <Search className="w-4 h-4 text-[#8C96A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    )}
                     <input
                         type="search"
                         value={search}
@@ -664,19 +679,35 @@ export default function Posts({
                 </button>
             </form>
 
+            <ErrorBanner message={searchError} onRetry={retrySearch} onDismiss={clearSearchError} />
+
             {/* Articles List */}
-            {items.length === 0 ? (
-                <div className="bg-white border border-[#E3E6E2] p-12 text-center space-y-3">
-                    <FileText className="w-8 h-8 text-[#C6923A] mx-auto" />
-                    <h3 className="font-display text-2xl text-[#0E1116]">
-                        {filters.trashed ? 'No archived articles' : 'No editorial articles yet'}
-                    </h3>
-                    <p className="text-[14px] text-[#5B6470] max-w-md mx-auto">
-                        {filters.trashed
-                            ? 'Soft-deleted briefings appear here and can be restored with one click.'
-                            : 'Create your first strategic briefing to populate the public Insights publication and XML sitemap.'}
-                    </p>
-                </div>
+            {isSearching ? (
+                <ListRowsSkeleton rows={Math.min(5, Math.max(3, items.length || 4))} label="Loading editorial articles..." />
+            ) : items.length === 0 ? (
+                <EmptyState
+                    icon={FileText}
+                    title={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? 'No articles match your current filters'
+                            : filters.trashed
+                              ? 'No archived articles'
+                              : 'No editorial articles yet'
+                    }
+                    description={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? 'Try adjusting or clearing your search query and status filter.'
+                            : filters.trashed
+                              ? 'Soft-deleted briefings appear here and can be restored with one click.'
+                              : 'Create your first strategic briefing to populate the public Insights publication and XML sitemap.'
+                    }
+                    actionLabel={filters.search || (filters.status && filters.status !== 'all') ? 'Clear filters' : undefined}
+                    onAction={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? () => navigateFilters({ search: '', status: 'all', trashed: '' })
+                            : undefined
+                    }
+                />
             ) : (
                 <div className="bg-white border border-[#E3E6E2] divide-y divide-[#ECEEEB]">
                     {items.map((post) => {

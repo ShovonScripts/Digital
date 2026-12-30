@@ -42,8 +42,15 @@ class AccountController extends Controller
             'email' => ['required', 'email', 'max:180', Rule::unique('users', 'email')->ignore($user->id)],
         ]);
 
+        $oldEmail = $user->email;
+        $validated['name'] = trim($validated['name']);
+        $validated['email'] = Str::lower(trim($validated['email']));
+
         $user->update($validated);
-        AuditLog::record('account.profile_updated', $user, ['email' => $user->email]);
+        AuditLog::record('account.profile_updated', $user, [
+            'email_from' => $oldEmail,
+            'email_to' => $user->email,
+        ]);
 
         return back()->with('success', 'Profile details updated.');
     }
@@ -57,22 +64,31 @@ class AccountController extends Controller
             'password' => ['required', 'confirmed', Password::min(10)->mixedCase()->numbers()],
         ]);
 
-        $user->forceFill([
-            'password' => Hash::make($validated['password']),
-            'remember_token' => Str::random(60),
-        ])->save();
+        $currentSessionId = $request->session()->getId();
 
-        // Invalidate other sessions when using database session driver & rotate current session ID
-        if (config('session.driver') === 'database') {
-            try {
-                DB::table(config('session.table', 'sessions'))
-                    ->where('user_id', $user->id)
-                    ->where('id', '!=', $request->session()->getId())
-                    ->delete();
-            } catch (\Throwable) {
-                // Non-fatal if session table absent in array-driver tests
+        DB::transaction(function () use ($user, $validated, $currentSessionId): void {
+            $user->forceFill([
+                'password' => Hash::make($validated['password']),
+                'remember_token' => Str::random(60),
+            ])->save();
+
+            // Revoke any outstanding password reset links for this account
+            DB::table(config('auth.passwords.users.table', 'password_reset_tokens'))
+                ->whereRaw('LOWER(email) = ?', [Str::lower($user->email)])
+                ->delete();
+
+            // Invalidate other sessions when using database session driver
+            if (config('session.driver') === 'database') {
+                try {
+                    DB::table(config('session.table', 'sessions'))
+                        ->where('user_id', $user->id)
+                        ->where('id', '!=', $currentSessionId)
+                        ->delete();
+                } catch (\Throwable) {
+                    // Non-fatal if session table absent in array-driver tests
+                }
             }
-        }
+        });
 
         try {
             Auth::logoutOtherDevices($validated['password']);

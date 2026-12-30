@@ -47,3 +47,25 @@ Ensure these directories are writable (`755` or `775`):
 - Configure SPF, DKIM, and DMARC DNS records for `ndc-agency.co.uk` so Strategy Audit email alerts (`info@ndc-agency.co.uk`) and client confirmation receipts land directly in primary inboxes.
 - Sign in at `/admin/login` and verify `/admin/account` password controls, `/admin/activity` audit logs, and `/sitemap.xml`.
 - Host showcase videos on **YouTube / Vimeo / Cloudflare R2** (never upload large MP4 files to shared hosting) and paste the HTTPS link inside **Admin → Work & Cases** or **Admin → Site Settings**.
+
+## 7. Background Queue Worker & Failed-Job Recovery
+Strategy Audit confirmation emails, password recovery notifications (`emails` queue), and responsive WebP image variants (`media` queue) run asynchronously on `QUEUE_CONNECTION=database`.
+
+- **cPanel Cron Job (every minute):**
+  ```cron
+  * * * * * cd /home/<cpanel-user>/ndc-app && /usr/local/bin/php artisan queue:work --queue=emails,media,default --tries=3 --timeout=60 --sleep=3 --max-time=55 --stop-when-empty >> /dev/null 2>&1
+  ```
+- **VPS / Supervisor long-running worker:**
+  ```bash
+  php artisan queue:work --queue=emails,media,default --tries=3 --timeout=60 --sleep=3 --max-time=3600
+  ```
+- **Inspect & retry failed jobs:**
+  ```bash
+  php artisan queue:failed
+  php artisan queue:retry all
+  ```
+
+## 8. Abuse Monitoring & Optional Managed Bot Protection (Turnstile)
+- **Tiered rate limits** are defined in `app/Providers/AppServiceProvider.php`: `public-read` (`180/min`), `public-search` (`60/min`), `audit-submit` (`8/min` & `30/hr` per IP, `6/10min` per email+IP), `auth-login` (`20/min` IP + `5/min` email+IP lockout), `auth-password-reset` (`10/min` IP + `10/hr` email), `admin-general` (role-scaled: Super Admin `240/min`, Consultant/PM/Finance `180/min`, Editor `150/min`), and `admin-sensitive` (`15/min`).
+- **False-positive monitoring:** Search `storage/logs/laravel.log` for `abuse.rate_limited`, `abuse.honeypot_triggered`, `abuse.fast_submit_detected`, and `auth.login_throttled` (email values are SHA-256 hashed prefixes; no PII or tokens are logged).
+- **Optional Cloudflare Turnstile:** To require managed bot verification on `POST /audit` without affecting existing UX when unset, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to `.env` and render the Turnstile token into `cf_turnstile_response`. CSP automatically permits `https://challenges.cloudflare.com` only when both keys are set.

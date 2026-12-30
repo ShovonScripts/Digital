@@ -3,13 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Copy, Lock, Plus, Printer, Save, Send, Trash2 } from 'lucide-react';
 import AdminLayout from './AdminLayout';
 import RichContent from '../../Components/RichContent';
-
-const SYMBOLS = { GBP: '£', USD: '$', EUR: '€', BDT: '৳' };
-
-function formatMoney(minor, currency = 'GBP') {
-    const sym = SYMBOLS[currency] || `${currency} `;
-    return `${sym}${(Number(minor || 0) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import { formatMoney } from '../../lib/formatters';
 
 export default function ProposalShow({
     proposal,

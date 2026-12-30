@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Edit3, Trash2, RotateCcw, X, Star, BadgeCheck } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import OptimizedImage from '../../Components/OptimizedImage';
+import OptimisticNotice from '../../Components/OptimisticNotice';
+import { useOptimisticList } from '../../hooks/useOptimisticList';
+import { optimisticRequest } from '../../lib/optimisticRequest';
 
 const EMPTY_FORM = {
     client_name: '',
@@ -19,6 +23,13 @@ const EMPTY_FORM = {
 export default function Testimonials({ testimonials = [], trashedCount = 0, showTrashed = false }) {
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState(null);
+    const [localTrashedCount, setLocalTrashedCount] = useState(trashedCount);
+    const [notice, setNotice] = useState(null);
+    const { items: rows, patchItem, removeItem } = useOptimisticList(testimonials);
+
+    useEffect(() => {
+        setLocalTrashedCount(trashedCount);
+    }, [trashedCount]);
 
     const { data, setData, post, processing, errors, reset, transform } = useForm(EMPTY_FORM);
 
@@ -64,14 +75,66 @@ export default function Testimonials({ testimonials = [], trashedCount = 0, show
         });
     };
 
+    const handleQuickPatch = (item, patch, successLabel) => {
+        setNotice(null);
+        patchItem(
+            item.id,
+            patch,
+            async (optimistic) => {
+                const res = await optimisticRequest(`/admin/testimonials/${item.id}`, {
+                    method: 'POST',
+                    body: {
+                        client_name: optimistic.client_name,
+                        client_designation: optimistic.client_designation,
+                        company_name: optimistic.company_name,
+                        content: optimistic.content,
+                        rating: optimistic.rating === '' || optimistic.rating === null ? null : Number(optimistic.rating),
+                        is_verified: Boolean(optimistic.is_verified),
+                        is_featured: Boolean(optimistic.is_featured),
+                        status: optimistic.status,
+                        sort_order: Number(optimistic.sort_order ?? 10),
+                    },
+                });
+                return { ...res, item: res.testimonial || optimistic };
+            },
+            {
+                onSuccess: () => setNotice({ type: 'success', message: successLabel }),
+                onError: (err) => setNotice({ type: 'error', message: err.message }),
+            }
+        );
+    };
+
     const handleArchive = (item) => {
-        if (window.confirm(`Archive testimonial from ${item.client_name}?`)) {
-            router.delete(`/admin/testimonials/${item.id}`, { preserveScroll: true });
-        }
+        if (!window.confirm(`Archive testimonial from ${item.client_name}?`)) return;
+        setNotice(null);
+        setLocalTrashedCount((c) => c + 1);
+        removeItem(
+            item.id,
+            () => optimisticRequest(`/admin/testimonials/${item.id}`, { method: 'DELETE' }),
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || 'Testimonial archived.' }),
+                onError: (err) => {
+                    setLocalTrashedCount((c) => Math.max(0, c - 1));
+                    setNotice({ type: 'error', message: err.message });
+                },
+            }
+        );
     };
 
     const handleRestore = (item) => {
-        router.post(`/admin/testimonials/${item.id}/restore`, {}, { preserveScroll: true });
+        setNotice(null);
+        setLocalTrashedCount((c) => Math.max(0, c - 1));
+        removeItem(
+            item.id,
+            () => optimisticRequest(`/admin/testimonials/${item.id}/restore`, { method: 'POST' }),
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || 'Testimonial restored.' }),
+                onError: (err) => {
+                    setLocalTrashedCount((c) => c + 1);
+                    setNotice({ type: 'error', message: err.message });
+                },
+            }
+        );
     };
 
     return (
@@ -103,7 +166,7 @@ export default function Testimonials({ testimonials = [], trashedCount = 0, show
                                 : 'bg-white border-[#E3E6E2] text-[#47505B]'
                         }`}
                     >
-                        Archived ({trashedCount})
+                        Archived ({localTrashedCount})
                     </button>
                 </div>
 
@@ -118,6 +181,8 @@ export default function Testimonials({ testimonials = [], trashedCount = 0, show
                     </button>
                 )}
             </div>
+
+            <OptimisticNotice notice={notice} onDismiss={() => setNotice(null)} />
 
             {showForm && (
                 <form onSubmit={handleSubmit} className="bg-white border border-[#E3E6E2] p-6 md:p-8 space-y-5">
@@ -265,7 +330,7 @@ export default function Testimonials({ testimonials = [], trashedCount = 0, show
                 </form>
             )}
 
-            {testimonials.length === 0 ? (
+            {rows.length === 0 ? (
                 <div className="bg-white border border-[#E3E6E2] p-12 text-center space-y-2">
                     <p className="font-display text-2xl text-[#0E1116]">
                         {showTrashed ? 'No archived testimonials' : 'No client testimonials added yet'}
@@ -278,15 +343,19 @@ export default function Testimonials({ testimonials = [], trashedCount = 0, show
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {testimonials.map((item) => (
+                    {rows.map((item) => (
                         <div key={item.id} className="bg-white border border-[#E3E6E2] p-6 flex flex-col justify-between space-y-4">
                             <div className="space-y-3">
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-3">
                                         {item.avatar_path ? (
-                                            <img
+                                            <OptimizedImage
                                                 src={item.avatar_path}
-                                                alt={item.client_name}
+                                                alt={`${item.client_name}, ${item.company_name}`}
+                                                width="44"
+                                                height="44"
+                                                sizes="44px"
+                                                pictureClassName="shrink-0"
                                                 className="w-11 h-11 rounded-full object-cover border border-[#E3E6E2]"
                                             />
                                         ) : (
@@ -302,19 +371,71 @@ export default function Testimonials({ testimonials = [], trashedCount = 0, show
                                         </div>
                                     </div>
                                     <div className="flex flex-wrap gap-1.5 justify-end">
-                                        <span
-                                            className={`px-2 py-0.5 text-[10px] font-semibold uppercase rounded-[2px] border ${
-                                                item.status === 'published'
-                                                    ? 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]'
-                                                    : 'bg-[#F7F8F6] text-[#47505B] border-[#E3E6E2]'
-                                            }`}
-                                        >
-                                            {item.status}
-                                        </span>
-                                        {item.is_verified && (
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase bg-[#12352C] text-[#F7F8F6] rounded-[2px]">
-                                                <BadgeCheck className="w-3 h-3 text-[#C6923A]" /> Verified
-                                            </span>
+                                        {showTrashed ? (
+                                            <>
+                                                <span
+                                                    className={`px-2 py-0.5 text-[10px] font-semibold uppercase rounded-[2px] border ${
+                                                        item.status === 'published'
+                                                            ? 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]'
+                                                            : 'bg-[#F7F8F6] text-[#47505B] border-[#E3E6E2]'
+                                                    }`}
+                                                >
+                                                    {item.status}
+                                                </span>
+                                                {item.is_verified && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase bg-[#12352C] text-[#F7F8F6] rounded-[2px]">
+                                                        <BadgeCheck className="w-3 h-3 text-[#C6923A]" /> Verified
+                                                    </span>
+                                                )}
+                                            </>
+                                        ) : (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={item.status === 'published'}
+                                                    title="Toggle Published / Draft"
+                                                    onClick={() => {
+                                                        const nextStatus = item.status === 'published' ? 'draft' : 'published';
+                                                        handleQuickPatch(
+                                                            item,
+                                                            { status: nextStatus },
+                                                            nextStatus === 'published'
+                                                                ? `${item.client_name} marked Published.`
+                                                                : `${item.client_name} moved to Draft.`
+                                                        );
+                                                    }}
+                                                    className={`ndc-press px-2 py-0.5 text-[10px] font-semibold uppercase rounded-[2px] border cursor-pointer ${
+                                                        item.status === 'published'
+                                                            ? 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]'
+                                                            : 'bg-[#F7F8F6] text-[#47505B] border-[#E3E6E2]'
+                                                    }`}
+                                                >
+                                                    {item.status}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={Boolean(item.is_verified)}
+                                                    title="Toggle Verified status"
+                                                    onClick={() => {
+                                                        const nextVerified = !item.is_verified;
+                                                        handleQuickPatch(
+                                                            item,
+                                                            { is_verified: nextVerified },
+                                                            nextVerified
+                                                                ? `${item.client_name} marked Verified.`
+                                                                : `${item.client_name} marked Unverified.`
+                                                        );
+                                                    }}
+                                                    className={`ndc-press inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase rounded-[2px] border cursor-pointer ${
+                                                        item.is_verified
+                                                            ? 'bg-[#12352C] text-[#F7F8F6] border-[#12352C]'
+                                                            : 'bg-white text-[#47505B] border-[#E3E6E2] hover:border-[#12352C]'
+                                                    }`}
+                                                >
+                                                    <BadgeCheck className={`w-3 h-3 ${item.is_verified ? 'text-[#C6923A]' : 'text-[#8C96A3]'}`} />
+                                                    {item.is_verified ? 'Verified' : 'Verify'}
+                                                </button>
+                                            </>
                                         )}
                                     </div>
                                 </div>

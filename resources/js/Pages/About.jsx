@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, ChevronDown, ShieldCheck, Globe, FileCheck } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
+import OptimizedImage from '../Components/OptimizedImage';
 
 export default function About({ services = [], faqs = [] }) {
     const { props } = usePage();
@@ -33,12 +34,13 @@ export default function About({ services = [], faqs = [] }) {
                     </div>
                     <div className="lg:col-span-5">
                         <div className="aspect-[3/2] overflow-hidden border border-white/15">
-                            <img
+                            <OptimizedImage
                                 src="/images/ndc/hero-boardroom.webp"
                                 alt="Nasir Digital Consultancy UK advisory boardroom"
                                 width="1248"
                                 height="832"
-                                decoding="async"
+                                sizes="(min-width: 1024px) 42vw, 100vw"
+                                priority
                                 className="w-full h-full object-cover"
                             />
                         </div>

@@ -1,37 +1,45 @@
-import React, { useState } from 'react';
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Search, Trash2, Save, ExternalLink, Download, RotateCcw, Mail, MessageSquare, Building2, ArrowRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Head, router } from '@inertiajs/react';
+import { Search, Loader2, Trash2, Save, ExternalLink, Download, RotateCcw, Mail, MessageSquare, Building2, ArrowRight } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import AdminPagination from '../../Components/Admin/AdminPagination';
+import OptimisticNotice from '../../Components/OptimisticNotice';
+import { ListRowsSkeleton } from '../../Components/Skeletons';
+import { ErrorBanner } from '../../Components/AsyncState';
+import { useOptimisticList } from '../../hooks/useOptimisticList';
+import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
+import { optimisticRequest } from '../../lib/optimisticRequest';
+import { LEAD_STATUS_BADGES as STATUS_BADGES } from '../../lib/formatters';
 
-const STATUS_BADGES = {
-    new: 'bg-[#FFF5E6] text-[#8A5A10] border-[#F0D5A8]',
-    contacted: 'bg-[#EEF3FB] text-[#1D4E89] border-[#C7D9F2]',
-    qualified: 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]',
-    proposal_sent: 'bg-[#F1F5F9] text-[#0E1116] border-[#CBD5E1]',
-    won: 'bg-[#12352C] text-[#F7F8F6] border-[#12352C]',
-    archived: 'bg-[#ECEEEB] text-[#47505B] border-[#D3D7D2]',
-};
-
-function LeadRow({ lead, statuses, isTrashed }) {
+function LeadRow({ lead, statuses, isTrashed, onUpdateLead, onTrashLead, onRestoreLead }) {
     const [expanded, setExpanded] = useState(false);
-    const { data, setData, patch, processing } = useForm({
-        status: lead.status,
-        consultant_notes: lead.consultant_notes || '',
-    });
+    const [draftStatus, setDraftStatus] = useState(lead.status);
+    const [draftNotes, setDraftNotes] = useState(lead.consultant_notes || '');
+
+    useEffect(() => {
+        setDraftStatus(lead.status);
+        setDraftNotes(lead.consultant_notes || '');
+    }, [lead.status, lead.consultant_notes]);
 
     const saveLead = (e) => {
         e.preventDefault();
-        patch(`/admin/leads/${lead.id}`, { preserveScroll: true });
+        onUpdateLead(lead, { status: draftStatus, consultant_notes: draftNotes });
+    };
+
+    const handleQuickStatus = (nextStatus) => {
+        if (nextStatus === lead.status) return;
+        setDraftStatus(nextStatus);
+        onUpdateLead(lead, { status: nextStatus, consultant_notes: draftNotes });
     };
 
     const trashLead = () => {
         if (window.confirm(`Move inquiry ${lead.reference_code} from ${lead.company_name} to Trash?`)) {
-            router.delete(`/admin/leads/${lead.id}`, { preserveScroll: true });
+            onTrashLead(lead);
         }
     };
 
     const restoreLead = () => {
-        router.post(`/admin/leads/${lead.id}/restore`, {}, { preserveScroll: true });
+        onRestoreLead(lead);
     };
 
     const convertToClient = () => {
@@ -55,13 +63,30 @@ function LeadRow({ lead, statuses, isTrashed }) {
                         <span className="font-mono text-[13px] font-bold text-[#12352C]">
                             {lead.reference_code}
                         </span>
-                        <span
-                            className={`inline-flex px-2.5 py-0.5 text-[11px] font-semibold border rounded-[2px] ${
-                                STATUS_BADGES[lead.status] || STATUS_BADGES.new
-                            }`}
-                        >
-                            {statuses[lead.status] || lead.status}
-                        </span>
+                        {isTrashed ? (
+                            <span
+                                className={`inline-flex px-2.5 py-0.5 text-[11px] font-semibold border rounded-[2px] ${
+                                    STATUS_BADGES[lead.status] || STATUS_BADGES.new
+                                }`}
+                            >
+                                {statuses[lead.status] || lead.status}
+                            </span>
+                        ) : (
+                            <select
+                                aria-label={`Status for ${lead.reference_code}`}
+                                value={lead.status}
+                                onChange={(e) => handleQuickStatus(e.target.value)}
+                                className={`px-2 py-0.5 text-[11px] font-semibold border rounded-[2px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#12352C] ${
+                                    STATUS_BADGES[lead.status] || STATUS_BADGES.new
+                                }`}
+                            >
+                                {Object.entries(statuses).map(([key, label]) => (
+                                    <option key={key} value={key} className="bg-white text-[#0E1116]">
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                         <span className="text-[12px] text-[#47505B]">
                             {new Date(lead.created_at).toLocaleString('en-GB')}
                         </span>
@@ -210,8 +235,8 @@ function LeadRow({ lead, statuses, isTrashed }) {
                                 Pipeline Status
                             </label>
                             <select
-                                value={data.status}
-                                onChange={(e) => setData('status', e.target.value)}
+                                value={draftStatus}
+                                onChange={(e) => setDraftStatus(e.target.value)}
                                 className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
                             >
                                 {Object.entries(statuses).map(([key, label]) => (
@@ -228,8 +253,8 @@ function LeadRow({ lead, statuses, isTrashed }) {
                             </label>
                             <textarea
                                 rows={4}
-                                value={data.consultant_notes}
-                                onChange={(e) => setData('consultant_notes', e.target.value)}
+                                value={draftNotes}
+                                onChange={(e) => setDraftNotes(e.target.value)}
                                 placeholder="Call summary, follow-up date, proposal details..."
                                 className="w-full p-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
                             />
@@ -237,11 +262,10 @@ function LeadRow({ lead, statuses, isTrashed }) {
 
                         <button
                             type="submit"
-                            disabled={processing}
-                            className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-5 py-2.5 rounded-[2px] text-[13px] font-semibold hover:bg-[#0D2821] disabled:opacity-60 cursor-pointer"
+                            className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-5 py-2.5 rounded-[2px] text-[13px] font-semibold hover:bg-[#0D2821] cursor-pointer"
                         >
                             <Save className="w-4 h-4" />
-                            {processing ? 'Saving...' : 'Save Lead Update'}
+                            Save Lead Update
                         </button>
                     </form>
                 </div>
@@ -251,24 +275,99 @@ function LeadRow({ lead, statuses, isTrashed }) {
 }
 
 export default function Leads({ leads = { data: [], links: [], total: 0 }, trashedCount = 0, statuses = {}, filters = {} }) {
-    const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || 'all');
+    const [localTrashedCount, setLocalTrashedCount] = useState(trashedCount);
+    const [notice, setNotice] = useState(null);
     const isTrashed = Boolean(filters.trashed);
 
-    const rows = Array.isArray(leads) ? leads : leads.data || [];
+    const { search, setSearch, isSearching, searchError, retrySearch, clearSearchError, triggerSearch, triggerFilter } = useDebouncedSearch({
+        endpoint: '/admin/leads',
+        initialSearch: filters.search || '',
+        only: ['leads', 'trashedCount', 'filters'],
+        defaults: { status: 'all' },
+        delay: 350,
+        getParams: (normalizedSearch, overrides = {}) => {
+            const nextTrashed = overrides.trashed !== undefined ? overrides.trashed : isTrashed;
+            return {
+                search: normalizedSearch,
+                status: overrides.status !== undefined ? overrides.status : nextTrashed ? 'all' : status,
+                ...(nextTrashed ? { trashed: '1' } : {}),
+            };
+        },
+    });
+
+    const serverRows = Array.isArray(leads) ? leads : leads.data || [];
+    const { items: rows, patchItem, removeItem } = useOptimisticList(serverRows);
     const total = Array.isArray(leads) ? leads.length : leads.total ?? rows.length;
     const links = Array.isArray(leads) ? [] : leads.links || [];
 
-    const applyFilter = (nextStatus, nextSearch, nextTrashed = false) => {
-        router.get(
-            '/admin/leads',
-            {
-                status: nextStatus,
-                search: nextSearch,
-                ...(nextTrashed ? { trashed: 1 } : {}),
+    useEffect(() => {
+        setLocalTrashedCount(trashedCount);
+    }, [trashedCount]);
+
+    useEffect(() => {
+        setStatus(filters.status || 'all');
+    }, [filters.status]);
+
+    const handleUpdateLead = (lead, patch) => {
+        setNotice(null);
+        patchItem(
+            lead.id,
+            patch,
+            async (optimistic) => {
+                const res = await optimisticRequest(`/admin/leads/${lead.id}`, {
+                    method: 'PATCH',
+                    body: {
+                        status: optimistic.status,
+                        consultant_notes: optimistic.consultant_notes || null,
+                    },
+                });
+                return {
+                    ...res,
+                    item: { ...optimistic, ...(res.lead || {}) },
+                };
             },
-            { preserveState: true, replace: true }
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || `Lead ${lead.reference_code} updated.` }),
+                onError: (err) => setNotice({ type: 'error', message: err.message }),
+            }
         );
+    };
+
+    const handleTrashLead = (lead) => {
+        setNotice(null);
+        setLocalTrashedCount((c) => c + 1);
+        removeItem(
+            lead.id,
+            () => optimisticRequest(`/admin/leads/${lead.id}`, { method: 'DELETE' }),
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || `Lead ${lead.reference_code} moved to Trash.` }),
+                onError: (err) => {
+                    setLocalTrashedCount((c) => Math.max(0, c - 1));
+                    setNotice({ type: 'error', message: err.message });
+                },
+            }
+        );
+    };
+
+    const handleRestoreLead = (lead) => {
+        setNotice(null);
+        setLocalTrashedCount((c) => Math.max(0, c - 1));
+        removeItem(
+            lead.id,
+            () => optimisticRequest(`/admin/leads/${lead.id}/restore`, { method: 'POST' }),
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || `Lead ${lead.reference_code} restored.` }),
+                onError: (err) => {
+                    setLocalTrashedCount((c) => c + 1);
+                    setNotice({ type: 'error', message: err.message });
+                },
+            }
+        );
+    };
+
+    const applyFilter = (nextStatus, nextTrashed = false) => {
+        triggerFilter({ status: nextStatus, trashed: Boolean(nextTrashed) });
     };
 
     const exportHref = `/admin/leads/export?status=${encodeURIComponent(status)}`;
@@ -286,7 +385,7 @@ export default function Leads({ leads = { data: [], links: [], total: 0 }, trash
                         type="button"
                         onClick={() => {
                             setStatus('all');
-                            applyFilter('all', search, false);
+                            applyFilter('all', false);
                         }}
                         className={`ndc-press px-3.5 py-2 text-[12px] font-semibold border rounded-[2px] cursor-pointer ${
                             !isTrashed && status === 'all'
@@ -302,7 +401,7 @@ export default function Leads({ leads = { data: [], links: [], total: 0 }, trash
                             type="button"
                             onClick={() => {
                                 setStatus(key);
-                                applyFilter(key, search, false);
+                                applyFilter(key, false);
                             }}
                             className={`ndc-press px-3.5 py-2 text-[12px] font-semibold border rounded-[2px] cursor-pointer ${
                                 !isTrashed && status === key
@@ -315,14 +414,17 @@ export default function Leads({ leads = { data: [], links: [], total: 0 }, trash
                     ))}
                     <button
                         type="button"
-                        onClick={() => applyFilter('all', search, true)}
+                        onClick={() => {
+                            setStatus('all');
+                            applyFilter('all', true);
+                        }}
                         className={`ndc-press px-3.5 py-2 text-[12px] font-semibold border rounded-[2px] cursor-pointer ${
                             isTrashed
                                 ? 'bg-[#7A231E] text-white border-[#7A231E]'
                                 : 'bg-white border-[#E3E6E2] text-[#47505B]'
                         }`}
                     >
-                        Trash ({trashedCount})
+                        Trash ({localTrashedCount})
                     </button>
                 </div>
 
@@ -330,11 +432,15 @@ export default function Leads({ leads = { data: [], links: [], total: 0 }, trash
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
-                            applyFilter(status, search, isTrashed);
+                            triggerSearch();
                         }}
                         className="relative flex-1 sm:w-60"
                     >
-                        <Search className="w-4 h-4 text-[#47505B] absolute left-3 top-1/2 -translate-y-1/2" />
+                        {isSearching ? (
+                            <Loader2 className="w-4 h-4 text-[#12352C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none animate-spin" />
+                        ) : (
+                            <Search className="w-4 h-4 text-[#47505B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        )}
                         <input
                             type="search"
                             value={search}
@@ -353,7 +459,12 @@ export default function Leads({ leads = { data: [], links: [], total: 0 }, trash
                 </div>
             </div>
 
-            {rows.length === 0 ? (
+            <OptimisticNotice notice={notice} onDismiss={() => setNotice(null)} />
+            <ErrorBanner message={searchError} onRetry={retrySearch} onDismiss={clearSearchError} />
+
+            {isSearching ? (
+                <ListRowsSkeleton rows={Math.min(5, Math.max(3, rows.length || 4))} separated label="Loading audit leads..." />
+            ) : rows.length === 0 ? (
                 <div className="bg-white border border-[#E3E6E2] p-12 text-center text-[14px] text-[#47505B]">
                     {isTrashed
                         ? 'Trash is currently empty.'
@@ -362,42 +473,20 @@ export default function Leads({ leads = { data: [], links: [], total: 0 }, trash
             ) : (
                 <div className="space-y-4">
                     {rows.map((lead) => (
-                        <LeadRow key={lead.id} lead={lead} statuses={statuses} isTrashed={isTrashed} />
+                        <LeadRow
+                            key={lead.id}
+                            lead={lead}
+                            statuses={statuses}
+                            isTrashed={isTrashed}
+                            onUpdateLead={handleUpdateLead}
+                            onTrashLead={handleTrashLead}
+                            onRestoreLead={handleRestoreLead}
+                        />
                     ))}
                 </div>
             )}
 
-            {links.length > 3 && (
-                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
-                    {links.map((link, idx) => {
-                        const cleanLabel = String(link.label || '')
-                            .replace(/&laquo;/g, '«')
-                            .replace(/&raquo;/g, '»')
-                            .replace(/&amp;/g, '&');
-                        return link.url ? (
-                            <Link
-                                key={idx}
-                                href={link.url}
-                                preserveScroll
-                                className={`px-3 py-1.5 text-[12px] border rounded-[2px] ${
-                                    link.active
-                                        ? 'bg-[#12352C] text-white border-[#12352C]'
-                                        : 'bg-white text-[#47505B] border-[#E3E6E2] hover:border-[#12352C]'
-                                }`}
-                            >
-                                {cleanLabel}
-                            </Link>
-                        ) : (
-                            <span
-                                key={idx}
-                                className="px-3 py-1.5 text-[12px] border border-[#E3E6E2] text-[#A1AAB5] bg-[#F7F8F6] rounded-[2px]"
-                            >
-                                {cleanLabel}
-                            </span>
-                        );
-                    })}
-                </div>
-            )}
+            <AdminPagination links={links} className="pt-2" />
         </AdminLayout>
     );
 }

@@ -1,7 +1,16 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Trash2, Edit3, X, RotateCcw, Images, ArrowUp, ArrowDown, Save, Upload } from 'lucide-react';
+import { Plus, Trash2, Edit3, X, RotateCcw, Images } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import OptimizedImage from '../../Components/OptimizedImage';
+import OptimisticNotice from '../../Components/OptimisticNotice';
+import { ModalSkeleton } from '../../Components/Skeletons';
+import { ModalErrorBoundary } from '../../Components/AppErrorBoundary';
+import { EmptyState } from '../../Components/AsyncState';
+import { useOptimisticList } from '../../hooks/useOptimisticList';
+import { optimisticRequest } from '../../lib/optimisticRequest';
+
+const GalleryManagerModal = lazy(() => import('../../Components/Admin/GalleryManagerModal'));
 
 const EMPTY_FORM = {
     title: '',
@@ -28,195 +37,17 @@ const EMPTY_FORM = {
     sort_order: 10,
 };
 
-function GalleryManagerModal({ caseStudy, onClose }) {
-    const [items, setItems] = useState(
-        (caseStudy.images || []).map((img, i) => ({
-            id: img.id,
-            image_path: img.image_path,
-            alt_text: img.alt_text || '',
-            caption: img.caption || '',
-            sort_order: img.sort_order ?? i + 1,
-        }))
-    );
-    const [uploading, setUploading] = useState(false);
-    const [savingOrder, setSavingOrder] = useState(false);
-
-    const handleUpload = (e) => {
-        const files = Array.from(e.target.files || []);
-        if (!files.length) return;
-        setUploading(true);
-        router.post(
-            `/admin/work/${caseStudy.id}/images`,
-            { images: files },
-            {
-                forceFormData: true,
-                preserveScroll: true,
-                onSuccess: () => onClose(),
-                onFinish: () => setUploading(false),
-            }
-        );
-    };
-
-    const moveItem = (index, delta) => {
-        const target = index + delta;
-        if (target < 0 || target >= items.length) return;
-        const copy = [...items];
-        const [moved] = copy.splice(index, 1);
-        copy.splice(target, 0, moved);
-        setItems(copy.map((item, idx) => ({ ...item, sort_order: idx + 1 })));
-    };
-
-    const updateAlt = (index, value) => {
-        setItems((prev) => prev.map((it, idx) => (idx === index ? { ...it, alt_text: value } : it)));
-    };
-
-    const saveOrder = () => {
-        if (!items.length) return;
-        setSavingOrder(true);
-        router.patch(
-            `/admin/work/${caseStudy.id}/images/reorder`,
-            { items },
-            {
-                preserveScroll: true,
-                onSuccess: () => onClose(),
-                onFinish: () => setSavingOrder(false),
-            }
-        );
-    };
-
-    const deleteImage = (img) => {
-        if (!window.confirm('Remove this gallery image permanently?')) return;
-        router.delete(`/admin/work/${caseStudy.id}/images/${img.id}`, {
-            preserveScroll: true,
-            onSuccess: () => setItems((prev) => prev.filter((it) => it.id !== img.id)),
-        });
-    };
-
-    return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Manage gallery for ${caseStudy.title}`}
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0E1116]/75 backdrop-blur-sm p-4"
-            onClick={onClose}
-        >
-            <div
-                className="ndc-modal-enter w-full max-w-3xl max-h-[88vh] overflow-y-auto bg-white border border-[#E3E6E2] p-6 md:p-8 space-y-6 shadow-2xl"
-                onClick={(e) => e.stopPropagation()}
-            >
-                <div className="flex items-center justify-between border-b border-[#E3E6E2] pb-4">
-                    <div>
-                        <h2 className="font-display text-2xl text-[#0E1116]">Project Gallery</h2>
-                        <p className="text-[13px] text-[#47505B]">{caseStudy.title}</p>
-                    </div>
-                    <button type="button" onClick={onClose} aria-label="Close gallery manager" className="p-1 text-[#47505B] hover:text-[#0E1116] cursor-pointer">
-                        <X className="w-5 h-5" />
-                    </button>
-                </div>
-
-                <div className="bg-[#F7F8F6] border border-dashed border-[#12352C]/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <p className="text-[13px] font-semibold text-[#0E1116]">Upload Project Images (JPG, PNG, WebP)</p>
-                        <p className="text-[12px] text-[#47505B]">Up to 10 files per batch · Auto-resized and encoded to WebP.</p>
-                    </div>
-                    <label className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-4 py-2.5 rounded-[2px] text-[12px] font-semibold cursor-pointer shrink-0">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>{uploading ? 'Optimizing...' : 'Choose Images'}</span>
-                        <input
-                            type="file"
-                            multiple
-                            accept="image/jpeg,image/png,image/webp"
-                            disabled={uploading}
-                            onChange={handleUpload}
-                            className="hidden"
-                        />
-                    </label>
-                </div>
-
-                {items.length === 0 ? (
-                    <div className="p-8 border border-[#E3E6E2] text-center text-[14px] text-[#47505B]">
-                        No gallery images uploaded for this project yet.
-                    </div>
-                ) : (
-                    <div className="space-y-3">
-                        {items.map((img, idx) => (
-                            <div key={img.id} className="border border-[#E3E6E2] p-3 flex flex-col sm:flex-row sm:items-center gap-3">
-                                <img
-                                    src={img.image_path}
-                                    alt={img.alt_text}
-                                    className="w-24 h-16 object-cover border border-[#E3E6E2] shrink-0"
-                                />
-                                <div className="flex-1 space-y-1">
-                                    <label className="text-[11px] font-semibold uppercase text-[#47505B]">
-                                        Alt Text (Order #{idx + 1})
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={img.alt_text}
-                                        onChange={(e) => updateAlt(idx, e.target.value)}
-                                        className="w-full h-9 px-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
-                                    />
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                    <button
-                                        type="button"
-                                        disabled={idx === 0}
-                                        onClick={() => moveItem(idx, -1)}
-                                        aria-label="Move image up"
-                                        className="w-8 h-8 border border-[#E3E6E2] inline-flex items-center justify-center rounded-[2px] disabled:opacity-40 cursor-pointer"
-                                    >
-                                        <ArrowUp className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={idx === items.length - 1}
-                                        onClick={() => moveItem(idx, 1)}
-                                        aria-label="Move image down"
-                                        className="w-8 h-8 border border-[#E3E6E2] inline-flex items-center justify-center rounded-[2px] disabled:opacity-40 cursor-pointer"
-                                    >
-                                        <ArrowDown className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => deleteImage(img)}
-                                        aria-label="Delete gallery image"
-                                        className="w-8 h-8 border border-[#E5B8B4] text-[#7A231E] inline-flex items-center justify-center rounded-[2px] hover:bg-[#FDF4F3] cursor-pointer"
-                                    >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-                            </div>
-                        ))}
-
-                        <div className="pt-3 flex justify-end gap-3">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="px-4 py-2 border border-[#E3E6E2] text-[13px] rounded-[2px] cursor-pointer"
-                            >
-                                Close
-                            </button>
-                            <button
-                                type="button"
-                                disabled={savingOrder}
-                                onClick={saveOrder}
-                                className="ndc-press inline-flex items-center gap-1.5 bg-[#12352C] text-[#F7F8F6] px-5 py-2 rounded-[2px] text-[13px] font-semibold cursor-pointer"
-                            >
-                                <Save className="w-3.5 h-3.5" />
-                                {savingOrder ? 'Saving...' : 'Save Order & Alt Text'}
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-}
-
 export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTrashed = false }) {
     const [editingId, setEditingId] = useState(null);
     const [showForm, setShowForm] = useState(false);
     const [galleryTarget, setGalleryTarget] = useState(null);
+    const [localTrashedCount, setLocalTrashedCount] = useState(trashedCount);
+    const [notice, setNotice] = useState(null);
+    const { items: rows, patchItem, removeItem } = useOptimisticList(caseStudies);
+
+    useEffect(() => {
+        setLocalTrashedCount(trashedCount);
+    }, [trashedCount]);
 
     const { data, setData, post, processing, errors, reset, transform } = useForm(EMPTY_FORM);
 
@@ -298,14 +129,75 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
         });
     };
 
+    const handleQuickToggle = (item, patch, successLabel) => {
+        setNotice(null);
+        patchItem(
+            item.id,
+            patch,
+            async (optimistic) => {
+                const res = await optimisticRequest(`/admin/work/${item.id}`, {
+                    method: 'POST',
+                    body: {
+                        title: optimistic.title,
+                        slug: optimistic.slug,
+                        client_sector: optimistic.client_sector,
+                        client_name: optimistic.client_name || null,
+                        client_website: optimistic.client_website || null,
+                        category: optimistic.category,
+                        disciplines: Array.isArray(optimistic.disciplines) ? optimistic.disciplines : [],
+                        summary: optimistic.summary,
+                        challenge: optimistic.challenge,
+                        diagnosis: optimistic.diagnosis,
+                        execution: optimistic.execution,
+                        results: optimistic.results || null,
+                        video_url: optimistic.video_url || null,
+                        seo_title: optimistic.seo_title || null,
+                        seo_description: optimistic.seo_description || null,
+                        is_featured: Boolean(optimistic.is_featured),
+                        is_published: Boolean(optimistic.is_published),
+                        sort_order: Number(optimistic.sort_order ?? 0),
+                    },
+                });
+                return { ...res, item: res.caseStudy || optimistic };
+            },
+            {
+                onSuccess: () => setNotice({ type: 'success', message: successLabel }),
+                onError: (err) => setNotice({ type: 'error', message: err.message }),
+            }
+        );
+    };
+
     const handleDelete = (item) => {
-        if (window.confirm(`Archive "${item.title}"?`)) {
-            router.delete(`/admin/work/${item.id}`, { preserveScroll: true });
-        }
+        if (!window.confirm(`Archive "${item.title}"?`)) return;
+        setNotice(null);
+        setLocalTrashedCount((c) => c + 1);
+        removeItem(
+            item.id,
+            () => optimisticRequest(`/admin/work/${item.id}`, { method: 'DELETE' }),
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || 'Case study archived.' }),
+                onError: (err) => {
+                    setLocalTrashedCount((c) => Math.max(0, c - 1));
+                    setNotice({ type: 'error', message: err.message });
+                },
+            }
+        );
     };
 
     const handleRestore = (item) => {
-        router.post(`/admin/work/${item.id}/restore`, {}, { preserveScroll: true });
+        setNotice(null);
+        setLocalTrashedCount((c) => Math.max(0, c - 1));
+        removeItem(
+            item.id,
+            () => optimisticRequest(`/admin/work/${item.id}/restore`, { method: 'POST' }),
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || 'Case study restored.' }),
+                onError: (err) => {
+                    setLocalTrashedCount((c) => c + 1);
+                    setNotice({ type: 'error', message: err.message });
+                },
+            }
+        );
     };
 
     return (
@@ -337,7 +229,7 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                                 : 'bg-white border-[#E3E6E2] text-[#47505B]'
                         }`}
                     >
-                        Archived ({trashedCount})
+                        Archived ({localTrashedCount})
                     </button>
                 </div>
 
@@ -352,6 +244,8 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                     </button>
                 )}
             </div>
+
+            <OptimisticNotice notice={notice} onDismiss={() => setNotice(null)} />
 
             {showForm && (
                 <form
@@ -659,20 +553,82 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                 </form>
             )}
 
+            {rows.length === 0 ? (
+                <EmptyState
+                    icon={Images}
+                    title={showTrashed ? 'No archived case studies' : 'No case studies published yet'}
+                    description={
+                        showTrashed
+                            ? 'Soft-deleted case studies appear here and can be restored with one click.'
+                            : 'Click "Add Case Blueprint" above to publish your first portfolio entry.'
+                    }
+                />
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {caseStudies.map((item) => (
+                {rows.map((item) => (
                     <div key={item.id} className="bg-white border border-[#E3E6E2] p-5 flex gap-4">
-                        <img
+                        <OptimizedImage
                             src={item.thumbnail_path || '/images/ndc/work-brand-system.webp'}
                             alt={item.title}
+                            width="96"
+                            height="96"
+                            sizes="96px"
+                            pictureClassName="shrink-0"
                             className="w-24 h-24 object-cover border border-[#E3E6E2] shrink-0"
                         />
                         <div className="flex-1 min-w-0 flex flex-col justify-between">
                             <div>
                                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase text-[#12352C]">
                                     <span>{item.category}</span>
-                                    {item.is_featured && <span className="text-[#C6923A]">· Featured</span>}
-                                    {!item.is_published && <span className="text-red-700">· Draft</span>}
+                                    {!showTrashed ? (
+                                        <>
+                                            <button
+                                                type="button"
+                                                aria-pressed={Boolean(item.is_featured)}
+                                                title="Toggle featured on homepage"
+                                                onClick={() => {
+                                                    const nextFeatured = !item.is_featured;
+                                                    handleQuickToggle(
+                                                        item,
+                                                        { is_featured: nextFeatured },
+                                                        nextFeatured ? `"${item.title}" featured.` : `"${item.title}" unfeatured.`
+                                                    );
+                                                }}
+                                                className={`ndc-press px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded-[2px] border cursor-pointer ${
+                                                    item.is_featured
+                                                        ? 'bg-[#FFF5E6] text-[#8A5A10] border-[#F0D5A8]'
+                                                        : 'bg-white text-[#8C96A3] border-[#E3E6E2] hover:border-[#C6923A]'
+                                                }`}
+                                            >
+                                                {item.is_featured ? 'Featured' : 'Feature'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                aria-pressed={Boolean(item.is_published)}
+                                                title="Toggle Published / Draft"
+                                                onClick={() => {
+                                                    const nextPublished = !item.is_published;
+                                                    handleQuickToggle(
+                                                        item,
+                                                        { is_published: nextPublished },
+                                                        nextPublished ? `"${item.title}" published.` : `"${item.title}" moved to draft.`
+                                                    );
+                                                }}
+                                                className={`ndc-press px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded-[2px] border cursor-pointer ${
+                                                    item.is_published
+                                                        ? 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]'
+                                                        : 'bg-[#FDF4F3] text-[#7A231E] border-[#E5B8B4]'
+                                                }`}
+                                            >
+                                                {item.is_published ? 'Live' : 'Draft'}
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {item.is_featured && <span className="text-[#C6923A]">· Featured</span>}
+                                            {!item.is_published && <span className="text-red-700">· Draft</span>}
+                                        </>
+                                    )}
                                     <span className="text-[#47505B] normal-case font-normal">
                                         · {(item.images || []).length} gallery
                                     </span>
@@ -719,12 +675,17 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                     </div>
                 ))}
             </div>
+            )}
 
             {galleryTarget && (
-                <GalleryManagerModal
-                    caseStudy={galleryTarget}
-                    onClose={() => setGalleryTarget(null)}
-                />
+                <ModalErrorBoundary onClose={() => setGalleryTarget(null)}>
+                    <Suspense fallback={<ModalSkeleton variant="gallery" label="Loading project gallery..." />}>
+                        <GalleryManagerModal
+                            caseStudy={galleryTarget}
+                            onClose={() => setGalleryTarget(null)}
+                        />
+                    </Suspense>
+                </ModalErrorBoundary>
             )}
         </AdminLayout>
     );

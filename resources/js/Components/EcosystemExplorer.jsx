@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { startTransition, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, ArrowUpRight, Check, Play } from 'lucide-react';
+import OptimizedImage from './OptimizedImage';
 
 const SHORT_TAB_LABELS = {
     'strategic-consultancy': 'Consultancy',
@@ -35,7 +36,7 @@ export default function EcosystemExplorer({ services = [], onWatchShowreel }) {
                             type="button"
                             role="tab"
                             aria-selected={selected}
-                            onClick={() => setActiveIndex(idx)}
+                            onClick={() => startTransition(() => setActiveIndex(idx))}
                             className={`ndc-press relative text-left px-4 py-5 sm:px-5 transition-colors cursor-pointer border-b sm:border-b-0 sm:border-r last:border-r-0 border-[#E3E6E2] ${
                                 selected
                                     ? 'bg-[#0E1116] text-[#F7F8F6]'
@@ -69,13 +70,13 @@ export default function EcosystemExplorer({ services = [], onWatchShowreel }) {
                 {/* Left: Bespoke Discipline Photography */}
                 <div className="lg:col-span-6 space-y-4">
                     <div className="relative group aspect-[3/2] overflow-hidden bg-[#0E1116] border border-[#E3E6E2]">
-                        <img
+                        <OptimizedImage
                             src={current.image_path || '/images/ndc/work-digital-platform.webp'}
                             alt={current.title}
                             width="1248"
                             height="832"
-                            loading="lazy"
-                            decoding="async"
+                            sizes="(min-width: 1024px) 50vw, 100vw"
+                            placeholder
                             className="w-full h-full object-cover ndc-img-zoom"
                         />
                         {isVideoTab && onWatchShowreel && (

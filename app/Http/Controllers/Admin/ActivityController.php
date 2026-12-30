@@ -12,6 +12,7 @@ class ActivityController extends Controller
     public function index(): Response
     {
         $logs = AuditLog::query()
+            ->select(['id', 'user_id', 'action', 'auditable_type', 'auditable_id', 'ip_address', 'created_at'])
             ->with('user:id,name,email,role')
             ->latest('created_at')
             ->paginate(30);

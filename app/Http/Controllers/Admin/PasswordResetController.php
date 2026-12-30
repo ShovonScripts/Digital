@@ -61,8 +61,10 @@ class PasswordResetController extends Controller
                 AuditLog::record('auth.password_reset_requested', $user, ['email' => $user->email], $request->ip());
             } catch (\Throwable $e) {
                 // Never log raw reset tokens or reset URLs.
-                Log::warning('Admin password reset email failed to dispatch.', [
+                Log::warning('mail.queue_failed', [
+                    'notification' => 'admin_password_reset',
                     'user_id' => $user->id,
+                    'exception' => $e::class,
                     'error' => $e->getMessage(),
                 ]);
             }

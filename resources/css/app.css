@@ -95,7 +95,15 @@
 
 .ndc-img-zoom {
     transition: transform 520ms var(--ease-out);
-    will-change: transform;
+}
+
+.ndc-cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 680px;
+}
+
+.ndc-img-reveal {
+    transition: opacity 260ms var(--ease-out), transform 520ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -104,6 +112,7 @@
     }
 
     .group:hover .ndc-img-zoom {
+        will-change: transform;
         transform: scale(1.03);
     }
 }
@@ -136,20 +145,18 @@
     }
 }
 
-/* Single purposeful Hero mount entrance (runs off main thread; never hides below-the-fold sections) */
+/* Keep hero text immediately visible (opacity 1) so mount motion never delays LCP */
 @keyframes ndcHeroRise {
     from {
-        opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(6px);
     }
     to {
-        opacity: 1;
         transform: translateY(0);
     }
 }
 
 .ndc-hero-enter {
-    animation: ndcHeroRise 520ms var(--ease-out) both;
+    animation: ndcHeroRise 360ms var(--ease-out) both;
 }
 
 .ndc-hero-delay-1 {
@@ -212,6 +219,28 @@
     overflow: hidden;
 }
 
+/* Layout-matched editorial skeleton shimmer */
+@keyframes ndc-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.ndc-skeleton {
+    background: linear-gradient(90deg, #ECEEEB 25%, #E0E4DF 50%, #ECEEEB 75%);
+    background-size: 200% 100%;
+    animation: ndc-shimmer 1.5s ease-in-out infinite;
+}
+
+.ndc-skeleton-dark {
+    background: linear-gradient(90deg, #1B212A 25%, #262E3A 50%, #1B212A 75%);
+    background-size: 200% 100%;
+    animation: ndc-shimmer 1.5s ease-in-out infinite;
+}
+
 /* Reduced Motion & Reduced Transparency Respect */
 @media (prefers-reduced-motion: reduce) {
     html {
@@ -219,7 +248,9 @@
     }
     .ndc-hero-enter,
     .ndc-modal-enter,
-    .ndc-panel-enter {
+    .ndc-panel-enter,
+    .ndc-skeleton,
+    .ndc-skeleton-dark {
         animation: none !important;
         opacity: 1 !important;
         transform: none !important;

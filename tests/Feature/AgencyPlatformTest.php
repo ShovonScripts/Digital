@@ -98,8 +98,8 @@ class AgencyPlatformTest extends TestCase
         $this->assertStringStartsWith('NDC-', $lead->reference_code);
         $this->assertSame('https://northgate.co.uk', $lead->website_url);
 
-        Mail::assertSent(ConsultationReceivedAdminMail::class, fn ($m) => $m->hasTo('info@ndc-agency.co.uk'));
-        Mail::assertSent(ConsultationConfirmationClientMail::class, fn ($m) => $m->hasTo('eleanor@example-uk.co.uk'));
+        Mail::assertQueued(ConsultationReceivedAdminMail::class, fn ($m) => $m->hasTo('info@ndc-agency.co.uk'));
+        Mail::assertQueued(ConsultationConfirmationClientMail::class, fn ($m) => $m->hasTo('eleanor@example-uk.co.uk'));
     }
 
     public function test_malicious_urls_and_honeypot_spam_are_blocked(): void

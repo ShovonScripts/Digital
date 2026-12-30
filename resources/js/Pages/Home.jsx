@@ -1,9 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { lazy, startTransition, Suspense, useMemo, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight, ArrowUpRight, Play, MessageSquare, Star, BadgeCheck } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import EcosystemExplorer from '../Components/EcosystemExplorer';
-import VideoModal from '../Components/VideoModal';
+import OptimizedImage from '../Components/OptimizedImage';
+import { ModalSkeleton } from '../Components/Skeletons';
+import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
+
+const VideoModal = lazy(() => import('../Components/VideoModal'));
 
 const WORK_FILTERS = [
     { key: 'all', label: 'All Work' },
@@ -79,7 +83,7 @@ const ENGAGEMENT_MODELS = [
 
 export default function Home({
     services = [],
-    featuredWork = [],
+    featuredWork = null,
     allWork = [],
     testimonials = [],
     latestInsights = [],
@@ -91,11 +95,17 @@ export default function Home({
 
     const workLimit = Math.max(2, Math.min(6, Number(site.homepage_work_limit) || 4));
 
+    const effectiveFeaturedWork = useMemo(() => {
+        if (Array.isArray(featuredWork)) return featuredWork;
+        const flagged = allWork.filter((item) => item.is_featured);
+        return flagged.length > 0 ? flagged : allWork.slice(0, workLimit);
+    }, [featuredWork, allWork, workLimit]);
+
     const visibleWork = useMemo(() => {
-        const pool = activeCategory === 'all' ? featuredWork : allWork;
+        const pool = activeCategory === 'all' ? effectiveFeaturedWork : allWork;
         if (activeCategory === 'all') return pool.slice(0, workLimit);
         return pool.filter((item) => item.category === activeCategory).slice(0, workLimit);
-    }, [activeCategory, featuredWork, allWork, workLimit]);
+    }, [activeCategory, effectiveFeaturedWork, allWork, workLimit]);
 
     const leadProject = visibleWork[0] || null;
     const secondaryProjects = visibleWork.slice(1);
@@ -198,14 +208,14 @@ export default function Home({
 
                         {/* Right: Full-Height Editorial Frame with Apple-Style Floating Glass Bar */}
                         <div className="lg:col-span-6">
-                            <div className="relative group h-full min-h-[340px] lg:min-h-[520px] overflow-hidden border border-white/15 bg-[#161B22]">
-                                <img
+                            <div className="relative group h-full aspect-[3/2] lg:aspect-auto lg:min-h-[520px] overflow-hidden border border-white/15 bg-[#161B22]">
+                                <OptimizedImage
                                     src="/images/ndc/hero-boardroom.webp"
                                     alt="Nasir Digital Consultancy executive strategy boardroom in natural British daylight"
                                     width="1248"
                                     height="832"
-                                    fetchPriority="high"
-                                    decoding="async"
+                                    sizes="(min-width: 1024px) 50vw, 100vw"
+                                    priority
                                     className="w-full h-full object-cover ndc-img-zoom"
                                 />
                                 <div
@@ -241,7 +251,7 @@ export default function Home({
             </section>
 
             {/* 2. THE INTEGRATED MANDATE — TIGHT SWISS HAIRLINE LEDGER */}
-            <section className="bg-[#F7F8F6] py-16 md:py-20 border-b border-[#E3E6E2]">
+            <section className="ndc-cv-auto bg-[#F7F8F6] py-16 md:py-20 border-b border-[#E3E6E2]">
                 <div className="ndc-container space-y-12">
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
                         <div className="lg:col-span-7 space-y-3">
@@ -304,7 +314,7 @@ export default function Home({
             </section>
 
             {/* 3. SIGNATURE INTERACTIVE SHOWCASE: FIVE IN-HOUSE DISCIPLINES */}
-            <section className="bg-white py-16 md:py-22 border-b border-[#E3E6E2]">
+            <section className="ndc-cv-auto bg-white py-16 md:py-22 border-b border-[#E3E6E2]">
                 <div className="ndc-container space-y-10">
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                         <div className="space-y-3 max-w-2xl">
@@ -329,7 +339,7 @@ export default function Home({
             </section>
 
             {/* 4. SELECTED WORK & EXECUTION ARCHITECTURE (ZERO IMAGE RECYCLING) */}
-            <section className="bg-[#0E1116] text-[#F7F8F6] py-16 md:py-22 border-b border-white/10">
+            <section className="ndc-cv-auto bg-[#0E1116] text-[#F7F8F6] py-16 md:py-22 border-b border-white/10">
                 <div className="ndc-container space-y-10">
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                         <div className="space-y-3 max-w-2xl">
@@ -359,7 +369,7 @@ export default function Home({
                                 <button
                                     key={filter.key}
                                     type="button"
-                                    onClick={() => setActiveCategory(filter.key)}
+                                    onClick={() => startTransition(() => setActiveCategory(filter.key))}
                                     className={`ndc-press px-4 py-2 text-[13px] font-medium rounded-[2px] border cursor-pointer ${
                                         active
                                             ? 'bg-[#C6923A] text-[#0E1116] border-[#C6923A]'
@@ -376,13 +386,13 @@ export default function Home({
                     {leadProject && (
                         <article className="group grid grid-cols-1 lg:grid-cols-12 border border-white/10 bg-[#161B22] hover:border-[#C6923A]/45 transition-colors overflow-hidden">
                             <div className="lg:col-span-7 relative aspect-[16/10] lg:aspect-auto overflow-hidden bg-[#0E1116]">
-                                <img
+                                <OptimizedImage
                                     src={leadProject.thumbnail_path || '/images/ndc/work-brand-system.webp'}
                                     alt={leadProject.title}
                                     width="1248"
                                     height="832"
-                                    loading="lazy"
-                                    decoding="async"
+                                    sizes="(min-width: 1024px) 58vw, 100vw"
+                                    placeholder
                                     className="w-full h-full object-cover ndc-img-zoom"
                                 />
                                 {leadProject.video_url && (
@@ -455,13 +465,13 @@ export default function Home({
                                     className="group ndc-card-lift bg-[#161B22] border border-white/10 hover:border-[#C6923A]/45 flex flex-col overflow-hidden"
                                 >
                                     <div className="relative aspect-[3/2] overflow-hidden bg-[#0E1116]">
-                                        <img
+                                        <OptimizedImage
                                             src={item.thumbnail_path || '/images/ndc/work-digital-platform.webp'}
                                             alt={item.title}
                                             width="1248"
                                             height="832"
-                                            loading="lazy"
-                                            decoding="async"
+                                            sizes="(min-width: 768px) 33vw, 100vw"
+                                            placeholder
                                             className="w-full h-full object-cover ndc-img-zoom"
                                         />
                                         {item.video_url && (
@@ -519,7 +529,7 @@ export default function Home({
             </section>
 
             {/* 5. OPERATING CADENCE & ENGAGEMENT MODELS (PIXEL-ALIGNED BASELINES) */}
-            <section className="bg-[#F7F8F6] py-16 md:py-22">
+            <section className="ndc-cv-auto bg-[#F7F8F6] py-16 md:py-22">
                 <div className="ndc-container space-y-16">
                     {/* 4-Stage Operating Cadence */}
                     <div className="space-y-10">
@@ -644,7 +654,7 @@ export default function Home({
 
             {/* 5B. VERIFIED CLIENT TESTIMONIALS (Renders ONLY when verified + published endorsements exist) */}
             {testimonials.length > 0 && (
-                <section className="bg-white py-16 md:py-22 border-t border-[#E3E6E2]">
+                <section className="ndc-cv-auto bg-white py-16 md:py-22 border-t border-[#E3E6E2]">
                     <div className="ndc-container space-y-10">
                         <div className="space-y-3 max-w-2xl">
                             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
@@ -676,13 +686,14 @@ export default function Home({
 
                                     <footer className="pt-4 border-t border-[#E3E6E2] flex items-center gap-3">
                                         {item.avatar_path && (
-                                            <img
+                                            <OptimizedImage
                                                 src={item.avatar_path}
-                                                alt={item.client_name}
+                                                alt={`${item.client_name}, ${item.company_name}`}
                                                 width="40"
                                                 height="40"
-                                                loading="lazy"
-                                                decoding="async"
+                                                sizes="40px"
+                                                placeholder
+                                                pictureClassName="shrink-0"
                                                 className="w-10 h-10 rounded-full object-cover border border-[#E3E6E2] shrink-0"
                                             />
                                         )}
@@ -705,7 +716,7 @@ export default function Home({
 
             {/* 5C. LATEST EXECUTIVE INSIGHTS (Renders ONLY when enabled AND published articles exist) */}
             {latestInsights.length > 0 && (
-                <section className="bg-[#F7F8F6] py-16 md:py-22 border-t border-[#E3E6E2]">
+                <section className="ndc-cv-auto bg-[#F7F8F6] py-16 md:py-22 border-t border-[#E3E6E2]">
                     <div className="ndc-container space-y-10">
                         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                             <div className="space-y-2">
@@ -765,7 +776,7 @@ export default function Home({
             )}
 
             {/* 6. SCULPTURAL CLOSING MANDATE (PROPORTIONED BUTTONS) */}
-            <section className="bg-[#12352C] text-[#F7F8F6] py-16 md:py-20">
+            <section className="ndc-cv-auto bg-[#12352C] text-[#F7F8F6] py-16 md:py-20">
                 <div className="ndc-container">
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-10">
                         <div className="space-y-4 max-w-2xl">
@@ -802,13 +813,19 @@ export default function Home({
                 </div>
             </section>
 
-            <VideoModal
-                isOpen={videoState.open}
-                onClose={() => setVideoState((prev) => ({ ...prev, open: false }))}
-                title={videoState.title}
-                videoUrl={videoState.url}
-                poster={videoState.poster}
-            />
+            {videoState.open && (
+                <ModalErrorBoundary tone="dark" onClose={() => setVideoState((prev) => ({ ...prev, open: false }))}>
+                    <Suspense fallback={<ModalSkeleton variant="video" label="Loading video showcase..." />}>
+                        <VideoModal
+                            isOpen={videoState.open}
+                            onClose={() => setVideoState((prev) => ({ ...prev, open: false }))}
+                            title={videoState.title}
+                            videoUrl={videoState.url}
+                            poster={videoState.poster}
+                        />
+                    </Suspense>
+                </ModalErrorBoundary>
+            )}
         </SiteLayout>
     );
 }

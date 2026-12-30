@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ConsultationRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,7 +18,7 @@ class LeadController extends Controller
     public function index(Request $request): Response
     {
         $status = (string) $request->query('status', 'all');
-        $search = trim((string) $request->query('search', ''));
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
         $showTrashed = $request->boolean('trashed');
 
         $query = $showTrashed
@@ -29,17 +30,22 @@ class LeadController extends Controller
         }
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('full_name', 'like', "%{$search}%")
-                    ->orWhere('company_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('reference_code', 'like', "%{$search}%");
+            $escaped = addcslashes($search, '%_\\');
+            $query->where(function ($q) use ($escaped) {
+                $q->where('full_name', 'like', "%{$escaped}%")
+                    ->orWhere('company_name', 'like', "%{$escaped}%")
+                    ->orWhere('email', 'like', "%{$escaped}%")
+                    ->orWhere('reference_code', 'like', "%{$escaped}%");
             });
         }
 
+        $leads = $query->paginate(20)->withQueryString();
+
         return Inertia::render('Admin/Leads', [
-            'leads' => $query->paginate(20)->withQueryString(),
-            'trashedCount' => ConsultationRequest::onlyTrashed()->count(),
+            'leads' => $leads,
+            'trashedCount' => ($showTrashed && $search === '')
+                ? $leads->total()
+                : ConsultationRequest::onlyTrashed()->count(),
             'statuses' => ConsultationRequest::STATUSES,
             'filters' => [
                 'status' => $status,
@@ -51,7 +57,7 @@ class LeadController extends Controller
         ]);
     }
 
-    public function update(Request $request, ConsultationRequest $lead): RedirectResponse
+    public function update(Request $request, ConsultationRequest $lead): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'status' => ['required', Rule::in(array_keys(ConsultationRequest::STATUSES))],
@@ -67,27 +73,59 @@ class LeadController extends Controller
             'status_to' => $lead->status,
         ]);
 
-        return back()->with('success', "Lead {$lead->reference_code} updated.");
+        $message = "Lead {$lead->reference_code} updated.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'lead' => [
+                    'id' => $lead->id,
+                    'status' => $lead->status,
+                    'consultant_notes' => $lead->consultant_notes,
+                    'updated_at' => optional($lead->updated_at)->toIso8601String(),
+                ],
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
-    public function destroy(ConsultationRequest $lead): RedirectResponse
+    public function destroy(Request $request, ConsultationRequest $lead): RedirectResponse|JsonResponse
     {
         $ref = $lead->reference_code;
         $lead->delete();
 
         AuditLog::record('lead.trashed', $lead, ['reference_code' => $ref]);
 
-        return back()->with('success', "Lead {$ref} moved to Trash.");
+        $message = "Lead {$ref} moved to Trash.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'id' => $lead->id,
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
-    public function restore(int $id): RedirectResponse
+    public function restore(Request $request, int $id): RedirectResponse|JsonResponse
     {
-        $lead = ConsultationRequest::onlyTrashed()->findOrFail($id);
+        $lead = ConsultationRequest::onlyTrashed()->with('convertedClient:id,client_code,company_name')->findOrFail($id);
         $lead->restore();
 
         AuditLog::record('lead.restored', $lead, ['reference_code' => $lead->reference_code]);
 
-        return back()->with('success', "Lead {$lead->reference_code} restored.");
+        $message = "Lead {$lead->reference_code} restored.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'lead' => $lead,
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     public function export(Request $request): StreamedResponse

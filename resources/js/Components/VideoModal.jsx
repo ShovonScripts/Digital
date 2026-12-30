@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X, ExternalLink, Play } from 'lucide-react';
+import OptimizedImage from './OptimizedImage';
 
 function parseVideoUrl(url) {
     if (!url || !/^https?:\/\//i.test(url.trim())) return { type: 'none' };
@@ -100,10 +101,14 @@ export default function VideoModal({ isOpen, onClose, title, videoUrl, poster })
                     {parsed.type === 'external' && (
                         <div className="relative w-full h-full flex items-center justify-center">
                             {poster && (
-                                <img
+                                <OptimizedImage
                                     src={poster}
                                     alt={title || 'NDC showcase'}
-                                    className="absolute inset-0 w-full h-full object-cover opacity-35"
+                                    width="1248"
+                                    height="832"
+                                    sizes="(min-width: 1024px) 896px, 100vw"
+                                    pictureClassName="absolute inset-0 block w-full h-full"
+                                    className="w-full h-full object-cover opacity-35"
                                 />
                             )}
                             <div className="relative z-10 text-center px-6 max-w-md space-y-5">

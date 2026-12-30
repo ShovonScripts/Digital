@@ -6,18 +6,15 @@ use App\Models\Post;
 use App\Services\PublicContentCache;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 class SitemapController extends Controller
 {
     public function index(Request $request): Response
     {
-        $version = (int) Cache::get('ndc_sitemap_version', 1);
         $hostKey = md5($request->getSchemeAndHttpHost());
-        $cacheKey = "ndc_sitemap_xml_v{$version}_{$hostKey}";
 
-        $xml = Cache::remember($cacheKey, now()->addMinutes(30), function () {
+        $xml = PublicContentCache::rememberSitemap($hostKey, function () {
             $staticUrls = [
                 ['loc' => url('/'), 'priority' => '1.0', 'changefreq' => 'weekly'],
                 ['loc' => url('/capabilities'), 'priority' => '0.9', 'changefreq' => 'monthly'],
@@ -74,7 +71,10 @@ class SitemapController extends Controller
             return implode("\n", $lines);
         });
 
-        return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+        return response($xml, 200, [
+            'Content-Type' => 'application/xml; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=1800, stale-while-revalidate=3600',
+        ]);
     }
 
     public function robots(): Response
@@ -89,6 +89,9 @@ class SitemapController extends Controller
             '',
         ]);
 
-        return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        return response($body, 200, [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=3600',
+        ]);
     }
 }

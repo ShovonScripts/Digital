@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2, Save, Edit3, X } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import OptimisticNotice from '../../Components/OptimisticNotice';
+import { EmptyState } from '../../Components/AsyncState';
+import { useOptimisticList } from '../../hooks/useOptimisticList';
+import { optimisticRequest } from '../../lib/optimisticRequest';
 
 function FaqEditCard({ faq, onCancel }) {
     const { data, setData, patch, processing } = useForm({
@@ -95,6 +99,8 @@ function FaqEditCard({ faq, onCancel }) {
 export default function Faqs({ faqs = [] }) {
     const [showNew, setShowNew] = useState(false);
     const [editingId, setEditingId] = useState(null);
+    const [notice, setNotice] = useState(null);
+    const { items: rows, patchItem, removeItem } = useOptimisticList(faqs);
     const { data, setData, post, processing, reset } = useForm({
         category: 'Engagement Model',
         question: '',
@@ -114,10 +120,43 @@ export default function Faqs({ faqs = [] }) {
         });
     };
 
+    const handleTogglePublished = (faq) => {
+        setNotice(null);
+        const nextPublished = !faq.is_published;
+        patchItem(
+            faq.id,
+            { is_published: nextPublished },
+            async (optimistic) => {
+                const res = await optimisticRequest(`/admin/faqs/${faq.id}`, {
+                    method: 'PATCH',
+                    body: {
+                        category: optimistic.category,
+                        question: optimistic.question,
+                        answer: optimistic.answer,
+                        sort_order: Number(optimistic.sort_order ?? 0),
+                        is_published: Boolean(optimistic.is_published),
+                    },
+                });
+                return { ...res, item: res.faq || optimistic };
+            },
+            {
+                onSuccess: () => setNotice({ type: 'success', message: nextPublished ? 'FAQ published live.' : 'FAQ moved to draft.' }),
+                onError: (err) => setNotice({ type: 'error', message: err.message }),
+            }
+        );
+    };
+
     const handleDelete = (faq) => {
-        if (window.confirm(`Delete FAQ: "${faq.question}"?`)) {
-            router.delete(`/admin/faqs/${faq.id}`, { preserveScroll: true });
-        }
+        if (!window.confirm(`Delete FAQ: "${faq.question}"?`)) return;
+        setNotice(null);
+        removeItem(
+            faq.id,
+            () => optimisticRequest(`/admin/faqs/${faq.id}`, { method: 'DELETE' }),
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || 'FAQ deleted.' }),
+                onError: (err) => setNotice({ type: 'error', message: err.message }),
+            }
+        );
     };
 
     return (
@@ -126,6 +165,8 @@ export default function Faqs({ faqs = [] }) {
             subtitle="Create, edit, publish, or reorder the executive FAQ accordion displayed on the About page."
         >
             <Head title="FAQs | NDC Admin" />
+
+            <OptimisticNotice notice={notice} onDismiss={() => setNotice(null)} />
 
             <div className="flex justify-end">
                 <button
@@ -172,22 +213,40 @@ export default function Faqs({ faqs = [] }) {
                         className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-5 py-2.5 rounded-[2px] text-[13px] font-semibold cursor-pointer"
                     >
                         <Save className="w-4 h-4" />
-                        Save FAQ
+                        {processing ? 'Saving...' : 'Save FAQ'}
                     </button>
                 </form>
             )}
 
+            {rows.length === 0 ? (
+                <EmptyState
+                    title="No FAQs added yet"
+                    description="Create frequently asked questions above to populate your public Capabilities and Process pages."
+                />
+            ) : (
             <div className="space-y-3">
-                {faqs.map((faq) =>
+                {rows.map((faq) =>
                     editingId === faq.id ? (
                         <FaqEditCard key={faq.id} faq={faq} onCancel={() => setEditingId(null)} />
                     ) : (
                         <div key={faq.id} className="bg-white border border-[#E3E6E2] p-5 flex items-start justify-between gap-4">
                             <div className="space-y-1">
-                                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em]">
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em]">
                                     <span className="text-[#C6923A]">{faq.category}</span>
                                     <span className="text-[#A1AAB5]">· Order {faq.sort_order}</span>
-                                    {!faq.is_published && <span className="text-red-700">· Draft</span>}
+                                    <button
+                                        type="button"
+                                        onClick={() => handleTogglePublished(faq)}
+                                        aria-pressed={Boolean(faq.is_published)}
+                                        title="Click to toggle live visibility"
+                                        className={`ndc-press px-2 py-0.5 text-[10px] font-semibold uppercase rounded-[2px] border cursor-pointer ${
+                                            faq.is_published
+                                                ? 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]'
+                                                : 'bg-[#F7F8F6] text-[#7A231E] border-[#E5B8B4]'
+                                        }`}
+                                    >
+                                        {faq.is_published ? 'Published' : 'Draft'}
+                                    </button>
                                 </div>
                                 <h3 className="font-display text-xl text-[#0E1116]">{faq.question}</h3>
                                 <p className="text-[14px] text-[#47505B] leading-relaxed">{faq.answer}</p>
@@ -214,6 +273,7 @@ export default function Faqs({ faqs = [] }) {
                     )
                 )}
             </div>
+            )}
         </AdminLayout>
     );
 }

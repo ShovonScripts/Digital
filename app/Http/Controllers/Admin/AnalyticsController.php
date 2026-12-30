@@ -85,11 +85,15 @@ class AnalyticsController extends Controller
             'share' => $totalDisciplineSelections > 0 ? round(($count / $totalDisciplineSelections) * 100, 1) : 0,
         ])->values()->take(8)->all();
 
-        // 4. First-Party Collected Website Traffic (Public Non-Bot Views)
+        // 4. First-Party Collected Website Traffic (Public Non-Bot Views — single SQL pass)
         $viewQuery = PageView::query()->whereBetween('created_at', [$startTime, $endTime]);
-        $totalPageViews = (clone $viewQuery)->count();
-        $estimatedUniqueVisitors = (clone $viewQuery)->distinct('visitor_hash')->count('visitor_hash');
-        $auditPageViews = (clone $viewQuery)->where('resource_type', 'audit')->count();
+        $viewStats = (clone $viewQuery)
+            ->selectRaw("COUNT(*) as total_views, COUNT(DISTINCT visitor_hash) as unique_visitors, SUM(CASE WHEN resource_type = 'audit' THEN 1 ELSE 0 END) as audit_views")
+            ->first();
+
+        $totalPageViews = (int) ($viewStats->total_views ?? 0);
+        $estimatedUniqueVisitors = (int) ($viewStats->unique_visitors ?? 0);
+        $auditPageViews = (int) ($viewStats->audit_views ?? 0);
 
         $estimatedVisitToLeadRate = $auditPageViews > 0
             ? round(($totalConsultations / $auditPageViews) * 100, 1)
@@ -105,10 +109,13 @@ class AnalyticsController extends Controller
             ->limit(8)
             ->get();
 
-        $caseTitles = CaseStudy::withTrashed()
-            ->whereIn('slug', $portfolioRows->pluck('resource_slug')->all())
-            ->pluck('title', 'slug')
-            ->all();
+        $caseSlugs = $portfolioRows->pluck('resource_slug')->all();
+        $caseTitles = $caseSlugs !== []
+            ? CaseStudy::withTrashed()
+                ->whereIn('slug', $caseSlugs)
+                ->pluck('title', 'slug')
+                ->all()
+            : [];
 
         $popularPortfolio = $portfolioRows->map(fn ($row) => [
             'slug' => $row->resource_slug,
@@ -140,46 +147,36 @@ class AnalyticsController extends Controller
                 'share' => $totalPageViews > 0 ? round(((int) $row->views / $totalPageViews) * 100, 1) : 0,
             ])->values()->all();
 
-        // 7. Monthly Consultation & Traffic Trends (Cross-DB SQLite + MySQL safe)
+        // 7. Monthly Consultation & Traffic Trends (SQL-aggregated, Cross-DB SQLite + MySQL safe)
         $trendMonths = $resolvedRange === '12m' ? 12 : 6;
         $trendStart = now()->startOfMonth()->subMonths($trendMonths - 1);
 
-        $monthlyLeadRows = ConsultationRequest::query()
+        $monthlyLeadAgg = ConsultationRequest::query()
             ->where('created_at', '>=', $trendStart)
-            ->get(['created_at', 'status']);
+            ->selectRaw("SUBSTR(created_at, 1, 7) as ym, COUNT(*) as total_count, SUM(CASE WHEN status IN ('qualified', 'proposal_sent', 'won') THEN 1 ELSE 0 END) as qualified_count")
+            ->groupByRaw('SUBSTR(created_at, 1, 7)')
+            ->get()
+            ->keyBy('ym');
 
-        $monthlyViewRows = PageView::query()
+        $monthlyViewAgg = PageView::query()
             ->where('created_at', '>=', $trendStart)
-            ->get(['created_at']);
-
-        $leadsByMonth = [];
-        $qualifiedByMonth = [];
-        foreach ($monthlyLeadRows as $row) {
-            $ym = $row->created_at->format('Y-m');
-            $leadsByMonth[$ym] = ($leadsByMonth[$ym] ?? 0) + 1;
-            if (in_array($row->status, ['qualified', 'proposal_sent', 'won'], true)) {
-                $qualifiedByMonth[$ym] = ($qualifiedByMonth[$ym] ?? 0) + 1;
-            }
-        }
-
-        $viewsByMonth = [];
-        foreach ($monthlyViewRows as $row) {
-            if ($row->created_at) {
-                $ym = $row->created_at->format('Y-m');
-                $viewsByMonth[$ym] = ($viewsByMonth[$ym] ?? 0) + 1;
-            }
-        }
+            ->selectRaw('SUBSTR(created_at, 1, 7) as ym, COUNT(*) as view_count')
+            ->groupByRaw('SUBSTR(created_at, 1, 7)')
+            ->get()
+            ->keyBy('ym');
 
         $monthlyTrends = [];
         for ($i = 0; $i < $trendMonths; $i++) {
             $month = $trendStart->copy()->addMonths($i);
             $ym = $month->format('Y-m');
+            $leadRow = $monthlyLeadAgg->get($ym);
+            $viewRow = $monthlyViewAgg->get($ym);
             $monthlyTrends[] = [
                 'month' => $ym,
                 'label' => $month->format('M Y'),
-                'consultations' => $leadsByMonth[$ym] ?? 0,
-                'qualified' => $qualifiedByMonth[$ym] ?? 0,
-                'page_views' => $viewsByMonth[$ym] ?? 0,
+                'consultations' => (int) ($leadRow->total_count ?? 0),
+                'qualified' => (int) ($leadRow->qualified_count ?? 0),
+                'page_views' => (int) ($viewRow->view_count ?? 0),
             ];
         }
 

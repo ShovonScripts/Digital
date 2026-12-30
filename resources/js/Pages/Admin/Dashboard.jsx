@@ -2,15 +2,7 @@ import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import AdminLayout from './AdminLayout';
-
-const STATUS_BADGES = {
-    new: 'bg-[#FFF5E6] text-[#8A5A10] border-[#F0D5A8]',
-    contacted: 'bg-[#EEF3FB] text-[#1D4E89] border-[#C7D9F2]',
-    qualified: 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]',
-    proposal_sent: 'bg-[#F1F5F9] text-[#0E1116] border-[#CBD5E1]',
-    won: 'bg-[#12352C] text-[#F7F8F6] border-[#12352C]',
-    archived: 'bg-[#ECEEEB] text-[#47505B] border-[#D3D7D2]',
-};
+import { LEAD_STATUS_BADGES } from '../../lib/formatters';
 
 export default function Dashboard({ metrics = {}, recentLeads = [], canViewLeads = true, statuses = {} }) {
     const leadCards = canViewLeads
@@ -91,7 +83,7 @@ export default function Dashboard({ metrics = {}, recentLeads = [], canViewLeads
                                             <td className="py-3.5 px-6">
                                                 <span
                                                     className={`inline-flex px-2.5 py-1 text-[11px] font-semibold border rounded-[2px] ${
-                                                        STATUS_BADGES[lead.status] || STATUS_BADGES.new
+                                                        LEAD_STATUS_BADGES[lead.status] || LEAD_STATUS_BADGES.new
                                                     }`}
                                                 >
                                                     {statuses[lead.status] || lead.status}

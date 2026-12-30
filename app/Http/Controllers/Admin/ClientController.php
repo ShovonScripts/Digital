@@ -23,13 +23,27 @@ class ClientController extends Controller
     {
         Gate::authorize('viewAny', Client::class);
 
-        $search = trim((string) $request->query('search', ''));
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
         $status = (string) $request->query('status', 'all');
         $showTrashed = $request->boolean('trashed');
 
+        $selectColumns = [
+            'id',
+            'client_code',
+            'company_name',
+            'industry',
+            'primary_email',
+            'currency',
+            'status',
+            'account_manager_id',
+            'created_at',
+            'updated_at',
+            'deleted_at',
+        ];
+
         $query = $showTrashed
-            ? Client::onlyTrashed()->with(['accountManager:id,name'])->withCount('contacts')->latest('deleted_at')
-            : Client::query()->with(['accountManager:id,name'])->withCount('contacts')->latest('id');
+            ? Client::onlyTrashed()->select($selectColumns)->with(['accountManager:id,name'])->withCount('contacts')->latest('deleted_at')
+            : Client::query()->select($selectColumns)->with(['accountManager:id,name'])->withCount('contacts')->latest('id');
 
         if (! $showTrashed && $status !== 'all' && array_key_exists($status, Client::STATUSES)) {
             $query->where('status', $status);
@@ -45,8 +59,8 @@ class ClientController extends Controller
             });
         }
 
-        $statsRow = Client::query()
-            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_count, SUM(CASE WHEN status = 'onboarding' THEN 1 ELSE 0 END) as onboarding_count, SUM(CASE WHEN status = 'paused' THEN 1 ELSE 0 END) as paused_count")
+        $statsRow = Client::withTrashed()
+            ->selectRaw("SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) as total, SUM(CASE WHEN deleted_at IS NULL AND status = 'active' THEN 1 ELSE 0 END) as active_count, SUM(CASE WHEN deleted_at IS NULL AND status = 'onboarding' THEN 1 ELSE 0 END) as onboarding_count, SUM(CASE WHEN deleted_at IS NULL AND status = 'paused' THEN 1 ELSE 0 END) as paused_count, SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) as trashed_count")
             ->first();
 
         return Inertia::render('Admin/Clients', [
@@ -69,7 +83,7 @@ class ClientController extends Controller
                 'onboarding' => (int) ($statsRow->onboarding_count ?? 0),
                 'paused' => (int) ($statsRow->paused_count ?? 0),
             ],
-            'trashedCount' => Client::onlyTrashed()->count(),
+            'trashedCount' => (int) ($statsRow->trashed_count ?? 0),
             'canManage' => $request->user()->can('create', Client::class),
             'canDelete' => $request->user()->isSuperAdmin(),
         ])->withViewData([
@@ -223,14 +237,18 @@ class ClientController extends Controller
                     'converted_at' => now(),
                 ]);
 
-                $matchedClient->contacts()->firstOrCreate(
-                    ['email' => $normalizedEmail],
-                    [
+                $existingContact = $matchedClient->contacts()
+                    ->where('email', $normalizedEmail)
+                    ->first(['id']);
+
+                if (! $existingContact) {
+                    $matchedClient->contacts()->create([
+                        'email' => $normalizedEmail,
                         'full_name' => $lockedLead->full_name,
                         'phone' => $lockedLead->whatsapp_phone,
                         'is_primary' => $matchedClient->contacts()->doesntExist(),
-                    ]
-                );
+                    ]);
+                }
 
                 AuditLog::record('lead.linked_to_existing_client', $matchedClient, [
                     'reference_code' => $lockedLead->reference_code,

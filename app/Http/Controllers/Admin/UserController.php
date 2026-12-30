@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +26,7 @@ class UserController extends Controller
     {
         Gate::authorize('viewAny', User::class);
 
-        $search = trim((string) $request->query('search', ''));
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
         $role = (string) $request->query('role', 'all');
         $status = (string) $request->query('status', 'all');
 
@@ -45,9 +46,10 @@ class UserController extends Controller
         }
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+            $escaped = addcslashes($search, '%_\\');
+            $query->where(function ($q) use ($escaped) {
+                $q->where('name', 'like', "%{$escaped}%")
+                    ->orWhere('email', 'like', "%{$escaped}%");
             });
         }
 
@@ -158,7 +160,7 @@ class UserController extends Controller
                 'email' => Str::lower(trim($validated['email'])),
                 'role' => $newRole,
                 'is_active' => $newActive,
-                ...(! $newActive ? ['remember_token' => Str::random(60)] : []),
+                ...((! $newActive || $oldRole !== $newRole) ? ['remember_token' => Str::random(60)] : []),
             ])->save();
 
             if (! $newActive) {
@@ -177,7 +179,7 @@ class UserController extends Controller
         return back()->with('success', "Account for \"{$user->fresh()->name}\" updated.");
     }
 
-    public function toggleStatus(Request $request, User $user): RedirectResponse
+    public function toggleStatus(Request $request, User $user): RedirectResponse|JsonResponse
     {
         $actor = $request->user();
 
@@ -224,8 +226,19 @@ class UserController extends Controller
         });
 
         $label = $newStatus ? 'activated' : 'deactivated';
+        $message = "Account \"{$user->email}\" has been {$label}.";
 
-        return back()->with('success', "Account \"{$user->email}\" has been {$label}.");
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'user' => [
+                    'id' => $user->id,
+                    'is_active' => $newStatus,
+                ],
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     public function resetPassword(Request $request, User $user): RedirectResponse
@@ -269,15 +282,17 @@ class UserController extends Controller
                 'email' => $user->email,
             ], $request->ip());
         } catch (\Throwable $e) {
-            Log::warning('Admin-triggered password reset email failed.', [
+            Log::warning('mail.queue_failed', [
+                'notification' => 'admin_triggered_password_reset',
                 'user_id' => $user->id,
+                'exception' => $e::class,
                 'error' => $e->getMessage(),
             ]);
 
             return back()->with('error', 'Unable to dispatch recovery email. Please check SMTP configuration.');
         }
 
-        return back()->with('success', "Password recovery link dispatched to {$user->email}.");
+        return back()->with('success', "Password recovery email queued for delivery to {$user->email}.");
     }
 
     private function invalidateUserSessions(int $userId, ?string $exceptSessionId = null): void

@@ -171,8 +171,8 @@ class SecurityAndReadinessTest extends TestCase
 
         $this->assertSame($firstRef, $secondRef);
         $this->assertSame(1, ConsultationRequest::where('email', 'marcus@sterling-uk.co.uk')->count());
-        Mail::assertSent(ConsultationReceivedAdminMail::class, 1);
-        Mail::assertSent(ConsultationConfirmationClientMail::class, 1);
+        Mail::assertQueued(ConsultationReceivedAdminMail::class, 1);
+        Mail::assertQueued(ConsultationConfirmationClientMail::class, 1);
     }
 
     public function test_admin_headers_prevent_caching_and_password_change_rotates_tokens(): void

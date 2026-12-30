@@ -1,6 +1,7 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import AdminLayout from './AdminLayout';
+import AdminPagination from '../../Components/Admin/AdminPagination';
 
 export default function Activity({ logs = { data: [], links: [] } }) {
     const rows = logs.data || [];
@@ -60,37 +61,7 @@ export default function Activity({ logs = { data: [], links: [] } }) {
                 )}
             </div>
 
-            {links.length > 3 && (
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    {links.map((link, idx) => {
-                        const cleanLabel = String(link.label || '')
-                            .replace(/&laquo;/g, '«')
-                            .replace(/&raquo;/g, '»')
-                            .replace(/&amp;/g, '&');
-                        return link.url ? (
-                            <Link
-                                key={idx}
-                                href={link.url}
-                                preserveScroll
-                                className={`px-3 py-1.5 text-[12px] border rounded-[2px] ${
-                                    link.active
-                                        ? 'bg-[#12352C] text-white border-[#12352C]'
-                                        : 'bg-white text-[#47505B] border-[#E3E6E2]'
-                                }`}
-                            >
-                                {cleanLabel}
-                            </Link>
-                        ) : (
-                            <span
-                                key={idx}
-                                className="px-3 py-1.5 text-[12px] border border-[#E3E6E2] text-[#A1AAB5] bg-[#F7F8F6] rounded-[2px]"
-                            >
-                                {cleanLabel}
-                            </span>
-                        );
-                    })}
-                </div>
-            )}
+            <AdminPagination links={links} />
         </AdminLayout>
     );
 }

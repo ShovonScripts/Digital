@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Faq;
-use App\Services\PublicContentCache;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -34,12 +34,11 @@ class FaqController extends Controller
 
         $faq = Faq::create($validated);
         AuditLog::record('faq.created', $faq, ['question' => $faq->question]);
-        PublicContentCache::clear();
 
         return back()->with('success', 'FAQ added.');
     }
 
-    public function update(Request $request, Faq $faq): RedirectResponse
+    public function update(Request $request, Faq $faq): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'category' => ['required', 'string', 'max:80'],
@@ -51,17 +50,29 @@ class FaqController extends Controller
 
         $faq->update($validated);
         AuditLog::record('faq.updated', $faq, ['question' => $faq->question]);
-        PublicContentCache::clear();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'FAQ updated.',
+                'faq' => $faq->fresh(),
+            ]);
+        }
 
         return back()->with('success', 'FAQ updated.');
     }
 
-    public function destroy(Faq $faq): RedirectResponse
+    public function destroy(Request $request, Faq $faq): RedirectResponse|JsonResponse
     {
         $question = $faq->question;
         $faq->delete();
         AuditLog::record('faq.deleted', $faq, ['question' => $question]);
-        PublicContentCache::clear();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'FAQ deleted.',
+                'id' => $faq->id,
+            ]);
+        }
 
         return back()->with('success', 'FAQ deleted.');
     }

@@ -5,10 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class AuditLog extends Model
 {
     public $timestamps = false;
+
+    private static ?int $lastWarnedAt = null;
 
     protected $fillable = [
         'user_id',
@@ -49,8 +52,17 @@ class AuditLog extends Model
                 'ip_address' => $ip ?? request()?->ip(),
                 'created_at' => now(),
             ]);
-        } catch (\Throwable) {
-            // Never break business operations if audit logging table isn't migrated yet
+        } catch (\Throwable $e) {
+            // Never break business operations if audit logging table isn't migrated yet;
+            // rate-limit the warning per worker to avoid log storms.
+            $now = time();
+            if (self::$lastWarnedAt === null || ($now - self::$lastWarnedAt) >= 300) {
+                self::$lastWarnedAt = $now;
+                Log::warning('audit_log.write_failed', [
+                    'action' => $action,
+                    'exception' => $e::class,
+                ]);
+            }
         }
     }
 }

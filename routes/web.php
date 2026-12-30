@@ -16,28 +16,46 @@ use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ClientErrorController;
 use App\Http\Controllers\ConsultationController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InsightController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 
+// Health probes & privacy-safe frontend error telemetry
+Route::middleware('throttle:health-check')->group(function () {
+    Route::get('/health/live', [HealthController::class, 'live'])->name('health.live');
+    Route::get('/health/ready', [HealthController::class, 'ready'])->name('health.ready');
+});
+
+Route::post('/telemetry/errors', [ClientErrorController::class, 'store'])
+    ->middleware('throttle:client-errors')
+    ->name('telemetry.errors');
+
 // Public Executive Website & Technical SEO
-Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
-Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
-Route::get('/', [PageController::class, 'home'])->name('home');
-Route::get('/capabilities', [PageController::class, 'capabilities'])->name('capabilities');
-Route::get('/work', [PageController::class, 'work'])->name('work');
-Route::get('/work/{slug}', [PageController::class, 'caseStudy'])->name('work.show');
-Route::get('/insights', [InsightController::class, 'index'])->name('insights.index');
-Route::get('/insights/{slug}', [InsightController::class, 'show'])->name('insights.show');
-Route::get('/process', [PageController::class, 'process'])->name('process');
-Route::get('/about', [PageController::class, 'about'])->name('about');
-Route::get('/audit', [PageController::class, 'audit'])->name('audit');
+Route::middleware('throttle:public-read')->group(function () {
+    Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+    Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+    Route::get('/', [PageController::class, 'home'])->name('home');
+    Route::get('/capabilities', [PageController::class, 'capabilities'])->name('capabilities');
+    Route::get('/work/{slug}', [PageController::class, 'caseStudy'])->name('work.show');
+    Route::get('/insights/{slug}', [InsightController::class, 'show'])->name('insights.show');
+    Route::get('/process', [PageController::class, 'process'])->name('process');
+    Route::get('/about', [PageController::class, 'about'])->name('about');
+    Route::get('/audit', [PageController::class, 'audit'])->name('audit');
+    Route::get('/legal/{slug}', [PageController::class, 'legal'])->name('legal');
+});
+
+Route::middleware('throttle:public-search')->group(function () {
+    Route::get('/work', [PageController::class, 'work'])->name('work');
+    Route::get('/insights', [InsightController::class, 'index'])->name('insights.index');
+});
+
 Route::post('/audit', [ConsultationController::class, 'store'])
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:audit-submit')
     ->name('audit.store');
-Route::get('/legal/{slug}', [PageController::class, 'legal'])->name('legal');
 
 // Password Reset named route (required by Laravel Password Broker)
 Route::get('/admin/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])
@@ -48,35 +66,41 @@ Route::get('/admin/reset-password/{token}', [PasswordResetController::class, 'sh
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:auth-login')
         ->name('login.store');
 
     Route::middleware('guest')->group(function () {
         Route::get('/forgot-password', [PasswordResetController::class, 'showLinkRequestForm'])
             ->name('password.request');
         Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLinkEmail'])
-            ->middleware('throttle:5,1')
+            ->middleware('throttle:auth-password-reset')
             ->name('password.email');
         Route::post('/reset-password', [PasswordResetController::class, 'reset'])
-            ->middleware('throttle:5,1')
+            ->middleware('throttle:auth-password-reset')
             ->name('password.update');
     });
 
-    Route::middleware(['auth', 'role:super_admin,consultant,project_manager,finance,editor'])->group(function () {
+    Route::middleware(['auth', 'role:super_admin,consultant,project_manager,finance,editor', 'throttle:admin-general'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::get('/account', [AccountController::class, 'index'])->name('account.index');
         Route::patch('/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
-        Route::patch('/account/password', [AccountController::class, 'updatePassword'])->name('account.password');
+        Route::patch('/account/password', [AccountController::class, 'updatePassword'])
+            ->middleware('throttle:admin-sensitive')
+            ->name('account.password');
 
         // Confidential Lead CRM & Analytics: Super Admin & Lead Consultants only
         Route::middleware('role:super_admin,consultant')->group(function () {
             Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
             Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
-            Route::get('/leads/export', [LeadController::class, 'export'])->name('leads.export');
+            Route::get('/leads/export', [LeadController::class, 'export'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('leads.export');
             Route::patch('/leads/{lead}', [LeadController::class, 'update'])->name('leads.update');
-            Route::post('/leads/{lead}/convert', [ClientController::class, 'convertLead'])->name('leads.convert');
+            Route::post('/leads/{lead}/convert', [ClientController::class, 'convertLead'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('leads.convert');
             Route::delete('/leads/{lead}', [LeadController::class, 'destroy'])->name('leads.destroy');
             Route::post('/leads/{id}/restore', [LeadController::class, 'restore'])->name('leads.restore');
         });
@@ -97,7 +121,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/proposals', [ProposalController::class, 'store'])->name('proposals.store');
             Route::get('/proposals/{proposal}', [ProposalController::class, 'show'])->name('proposals.show');
             Route::patch('/proposals/{proposal}', [ProposalController::class, 'update'])->name('proposals.update');
-            Route::post('/proposals/{proposal}/send', [ProposalController::class, 'send'])->name('proposals.send');
+            Route::post('/proposals/{proposal}/send', [ProposalController::class, 'send'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('proposals.send');
             Route::post('/proposals/{proposal}/clone-version', [ProposalController::class, 'cloneVersion'])->name('proposals.clone');
             Route::get('/proposals/{proposal}/print', [ProposalController::class, 'print'])->name('proposals.print');
             Route::delete('/proposals/{proposal}', [ProposalController::class, 'destroy'])->name('proposals.destroy');
@@ -143,12 +169,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/users', [UserController::class, 'store'])->name('users.store');
             Route::patch('/users/{user}', [UserController::class, 'update'])->name('users.update');
             Route::patch('/users/{user}/status', [UserController::class, 'toggleStatus'])->name('users.status');
-            Route::patch('/users/{user}/password', [UserController::class, 'resetPassword'])->name('users.password');
-            Route::post('/users/{user}/send-reset-link', [UserController::class, 'sendResetLink'])->name('users.send_reset_link');
+            Route::patch('/users/{user}/password', [UserController::class, 'resetPassword'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('users.password');
+            Route::post('/users/{user}/send-reset-link', [UserController::class, 'sendResetLink'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('users.send_reset_link');
 
             Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
             Route::patch('/settings', [SettingController::class, 'update'])->name('settings.update');
             Route::get('/activity', [ActivityController::class, 'index'])->name('activity.index');
+            Route::get('/system-health', [HealthController::class, 'diagnostics'])->name('system_health');
         });
     });
 });

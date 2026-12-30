@@ -81,7 +81,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                 }`}
             >
                 <div className="ndc-container h-[72px] flex items-center justify-between gap-6">
-                    <Link href="/" aria-label="Nasir Digital Consultancy Home" className="shrink-0 ndc-press">
+                    <Link href="/" prefetch aria-label="Nasir Digital Consultancy Home" className="shrink-0 ndc-press">
                         <BrandLogo variant={isDarkHeader ? 'light' : 'dark'} />
                     </Link>
 
@@ -92,6 +92,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                                 <Link
                                     key={item.href}
                                     href={item.href}
+                                    prefetch
                                     className={`relative py-2 text-[14px] font-medium tracking-[0.005em] transition-colors ${
                                         isDarkHeader
                                             ? active

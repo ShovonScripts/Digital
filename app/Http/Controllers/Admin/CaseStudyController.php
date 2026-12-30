@@ -8,11 +8,11 @@ use App\Models\CaseStudy;
 use App\Models\CaseStudyImage;
 use App\Services\ImageOptimizer;
 use App\Services\PublicContentCache;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -39,9 +39,11 @@ class CaseStudyController extends Controller
             ? CaseStudy::onlyTrashed()->with('images')->latest('deleted_at')
             : CaseStudy::with('images')->orderBy('sort_order')->latest();
 
+        $caseStudies = $query->get();
+
         return Inertia::render('Admin/CaseStudies', [
-            'caseStudies' => $query->get(),
-            'trashedCount' => CaseStudy::onlyTrashed()->count(),
+            'caseStudies' => $caseStudies,
+            'trashedCount' => $showTrashed ? $caseStudies->count() : CaseStudy::onlyTrashed()->count(),
             'showTrashed' => $showTrashed,
             'staticThumbnails' => self::ALLOWED_STATIC_THUMBNAILS,
         ])->withViewData([
@@ -59,7 +61,7 @@ class CaseStudyController extends Controller
         $data['technologies'] = $this->cleanStringList($data['technologies'] ?? []);
 
         if ($request->hasFile('thumbnail')) {
-            $data['thumbnail_path'] = ImageOptimizer::storeOptimized($request->file('thumbnail'), 'uploads/work');
+            $data['thumbnail_path'] = ImageOptimizer::storeOptimized($request->file('thumbnail'), 'uploads/work', deferVariants: true);
         } elseif (! empty($data['thumbnail_path']) && in_array($data['thumbnail_path'], self::ALLOWED_STATIC_THUMBNAILS, true)) {
             // Validated against strict static allowlist
         } else {
@@ -71,17 +73,7 @@ class CaseStudyController extends Controller
 
         $created = DB::transaction(function () use ($data, $galleryFiles) {
             $model = CaseStudy::create($data);
-
-            $order = 1;
-            foreach ($galleryFiles as $file) {
-                $path = ImageOptimizer::storeOptimized($file, 'uploads/work/gallery');
-                $model->images()->create([
-                    'image_path' => $path,
-                    'alt_text' => $model->title.' — Project Visual '.$order,
-                    'sort_order' => $order,
-                ]);
-                $order++;
-            }
+            $this->insertGalleryImages($model, $galleryFiles, 1);
 
             AuditLog::record('case_study.created', $model, [
                 'title' => $model->title,
@@ -91,12 +83,10 @@ class CaseStudyController extends Controller
             return $model;
         });
 
-        PublicContentCache::clear();
-
         return back()->with('success', "Case study \"{$created->title}\" created and live cache refreshed.");
     }
 
-    public function update(Request $request, CaseStudy $caseStudy): RedirectResponse
+    public function update(Request $request, CaseStudy $caseStudy): RedirectResponse|JsonResponse
     {
         Gate::authorize('update', $caseStudy);
 
@@ -112,7 +102,7 @@ class CaseStudyController extends Controller
         $oldUploadToDelete = null;
 
         if ($request->hasFile('thumbnail')) {
-            $newPath = ImageOptimizer::storeOptimized($request->file('thumbnail'), 'uploads/work');
+            $newPath = ImageOptimizer::storeOptimized($request->file('thumbnail'), 'uploads/work', deferVariants: true);
             if ($caseStudy->thumbnail_path && preg_match('#^/storage/uploads/work/[A-Za-z0-9_-]+\.webp$#', $caseStudy->thumbnail_path)) {
                 $oldUploadToDelete = Str::after($caseStudy->thumbnail_path, '/storage/');
             }
@@ -131,25 +121,22 @@ class CaseStudyController extends Controller
 
             if (! empty($galleryFiles)) {
                 $nextOrder = ((int) $caseStudy->images()->max('sort_order')) + 1;
-                foreach ($galleryFiles as $file) {
-                    $path = ImageOptimizer::storeOptimized($file, 'uploads/work/gallery');
-                    $caseStudy->images()->create([
-                        'image_path' => $path,
-                        'alt_text' => $caseStudy->title.' — Project Visual '.$nextOrder,
-                        'sort_order' => $nextOrder,
-                    ]);
-                    $nextOrder++;
-                }
+                $this->insertGalleryImages($caseStudy, $galleryFiles, $nextOrder);
             }
 
             AuditLog::record('case_study.updated', $caseStudy, ['title' => $caseStudy->title]);
         });
 
         if ($oldUploadToDelete) {
-            Storage::disk('public')->delete($oldUploadToDelete);
+            ImageOptimizer::deleteWithVariants($oldUploadToDelete);
         }
 
-        PublicContentCache::clear();
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Case study updated and live cache refreshed.',
+                'caseStudy' => $caseStudy->fresh('images'),
+            ]);
+        }
 
         return back()->with('success', 'Case study updated and live cache refreshed.');
     }
@@ -167,24 +154,16 @@ class CaseStudyController extends Controller
 
         DB::transaction(function () use ($caseStudy, $uploaded) {
             $nextOrder = ((int) $caseStudy->images()->max('sort_order')) + 1;
-            foreach ($uploaded as $file) {
-                $path = ImageOptimizer::storeOptimized($file, 'uploads/work/gallery');
-                $caseStudy->images()->create([
-                    'image_path' => $path,
-                    'alt_text' => $caseStudy->title.' — Project Visual '.$nextOrder,
-                    'sort_order' => $nextOrder,
-                ]);
-                $nextOrder++;
-            }
+            $this->insertGalleryImages($caseStudy, $uploaded, $nextOrder);
 
             AuditLog::record('case_study.gallery_uploaded', $caseStudy, [
                 'added' => count($uploaded),
             ]);
         });
 
-        PublicContentCache::clear();
+        PublicContentCache::forgetCaseStudies();
 
-        return back()->with('success', count($uploaded).' gallery image(s) added.');
+        return back()->with('success', count($uploaded).' gallery image(s) saved. Responsive sizes are processing in the background.');
     }
 
     public function reorderGalleryImages(Request $request, CaseStudy $caseStudy): RedirectResponse
@@ -199,21 +178,35 @@ class CaseStudyController extends Controller
             'items.*.caption' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $validIds = $caseStudy->images()->pluck('id')->all();
+        $itemIds = collect($validated['items'])->pluck('id')->map(fn ($id) => (int) $id)->unique()->all();
+        $existing = $caseStudy->images()
+            ->whereIn('id', $itemIds)
+            ->get(['id', 'case_study_id', 'image_path'])
+            ->keyBy('id');
 
-        DB::transaction(function () use ($caseStudy, $validated, $validIds) {
-            foreach ($validated['items'] as $item) {
-                if (! in_array((int) $item['id'], $validIds, true)) {
-                    continue;
-                }
+        $now = now();
+        $rowsToUpdate = [];
+        foreach ($validated['items'] as $item) {
+            $model = $existing->get((int) $item['id']);
+            if (! $model) {
+                continue;
+            }
 
-                CaseStudyImage::where('id', $item['id'])
-                    ->where('case_study_id', $caseStudy->id)
-                    ->update([
-                        'sort_order' => (int) $item['sort_order'],
-                        'alt_text' => trim((string) ($item['alt_text'] ?? '')),
-                        'caption' => trim((string) ($item['caption'] ?? '')) ?: null,
-                    ]);
+            $rowsToUpdate[] = [
+                'id' => $model->id,
+                'case_study_id' => $model->case_study_id,
+                'image_path' => $model->image_path,
+                'sort_order' => (int) $item['sort_order'],
+                'alt_text' => trim((string) ($item['alt_text'] ?? '')),
+                'caption' => trim((string) ($item['caption'] ?? '')) ?: null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        DB::transaction(function () use ($caseStudy, $validated, $rowsToUpdate) {
+            if ($rowsToUpdate !== []) {
+                CaseStudyImage::upsert($rowsToUpdate, ['id'], ['sort_order', 'alt_text', 'caption', 'updated_at']);
             }
 
             AuditLog::record('case_study.gallery_reordered', $caseStudy, [
@@ -221,7 +214,7 @@ class CaseStudyController extends Controller
             ]);
         });
 
-        PublicContentCache::clear();
+        PublicContentCache::forgetCaseStudies();
 
         return back()->with('success', 'Gallery image order and descriptions saved.');
     }
@@ -245,15 +238,13 @@ class CaseStudyController extends Controller
         });
 
         if ($pathToDelete) {
-            Storage::disk('public')->delete($pathToDelete);
+            ImageOptimizer::deleteWithVariants($pathToDelete);
         }
-
-        PublicContentCache::clear();
 
         return back()->with('success', 'Gallery image removed.');
     }
 
-    public function destroy(CaseStudy $caseStudy): RedirectResponse
+    public function destroy(Request $request, CaseStudy $caseStudy): RedirectResponse|JsonResponse
     {
         Gate::authorize('delete', $caseStudy);
         $title = $caseStudy->title;
@@ -263,24 +254,36 @@ class CaseStudyController extends Controller
             AuditLog::record('case_study.deleted', $caseStudy, ['title' => $title]);
         });
 
-        PublicContentCache::clear();
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Case study moved to archive.',
+                'id' => $caseStudy->id,
+            ]);
+        }
 
         return back()->with('success', 'Case study moved to archive.');
     }
 
-    public function restore(int $id): RedirectResponse
+    public function restore(Request $request, int $id): RedirectResponse|JsonResponse
     {
         Gate::authorize('restore', CaseStudy::class);
-        $caseStudy = CaseStudy::onlyTrashed()->findOrFail($id);
+        $caseStudy = CaseStudy::onlyTrashed()->with('images')->findOrFail($id);
 
         DB::transaction(function () use ($caseStudy) {
             $caseStudy->restore();
             AuditLog::record('case_study.restored', $caseStudy, ['title' => $caseStudy->title]);
         });
 
-        PublicContentCache::clear();
+        $message = "Case study \"{$caseStudy->title}\" restored.";
 
-        return back()->with('success', "Case study \"{$caseStudy->title}\" restored.");
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'caseStudy' => $caseStudy,
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     private function validateCaseStudy(Request $request, ?int $ignoreId = null): array
@@ -339,16 +342,47 @@ class CaseStudyController extends Controller
             ->all();
     }
 
+    private function insertGalleryImages(CaseStudy $caseStudy, array $files, int $startOrder): void
+    {
+        if ($files === []) {
+            return;
+        }
+
+        $now = now();
+        $rows = [];
+        $order = $startOrder;
+
+        foreach ($files as $file) {
+            $rows[] = [
+                'case_study_id' => $caseStudy->id,
+                'image_path' => ImageOptimizer::storeOptimized($file, 'uploads/work/gallery', deferVariants: true),
+                'alt_text' => $caseStudy->title.' — Project Visual '.$order,
+                'caption' => null,
+                'sort_order' => $order,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            $order++;
+        }
+
+        CaseStudyImage::insert($rows);
+    }
+
     private function uniqueSlug(string $source, ?int $ignoreId = null): string
     {
         $base = Str::slug($source) ?: 'case-study';
+        $taken = CaseStudy::withTrashed()
+            ->where(function ($q) use ($base) {
+                $q->where('slug', $base)->orWhere('slug', 'like', $base.'-%');
+            })
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->pluck('slug')
+            ->flip();
+
         $slug = $base;
         $counter = 2;
 
-        while (CaseStudy::withTrashed()
-            ->where('slug', $slug)
-            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-            ->exists()) {
+        while ($taken->has($slug)) {
             $slug = "{$base}-{$counter}";
             $counter++;
         }

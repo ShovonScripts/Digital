@@ -47,9 +47,14 @@ class DatabaseSeeder extends Seeder
             ['key' => 'showreel_url', 'value' => 'https://www.youtube.com/@Nasdigitalgrowth', 'group' => 'media'],
         ];
 
-        foreach ($settings as $setting) {
-            SiteSetting::updateOrCreate(['key' => $setting['key']], $setting);
-        }
+        $now = now();
+        $settingRows = array_map(fn (array $setting) => [
+            ...$setting,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $settings);
+
+        SiteSetting::upsert($settingRows, ['key'], ['value', 'group', 'updated_at']);
 
         $services = [
             [

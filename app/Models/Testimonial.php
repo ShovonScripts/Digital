@@ -2,13 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\InvalidatesPublicCache;
+use App\Services\PublicContentCache;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Testimonial extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, InvalidatesPublicCache, SoftDeletes;
+
+    protected static function invalidatePublicCache(): void
+    {
+        PublicContentCache::forgetTestimonials();
+    }
 
     public const STATUS_DRAFT = 'draft';
 

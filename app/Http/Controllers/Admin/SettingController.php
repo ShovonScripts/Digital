@@ -109,22 +109,29 @@ class SettingController extends Controller
         ]);
 
         DB::transaction(function () use ($allowedKeys, $validated) {
+            $now = now();
+            $rows = [];
+
             foreach ($allowedKeys as $key) {
                 if (array_key_exists($key, $validated['settings'])) {
-                    SiteSetting::updateOrCreate(
-                        ['key' => $key],
-                        [
-                            'value' => (string) ($validated['settings'][$key] ?? ''),
-                            'group' => self::GROUP_MAP[$key] ?? 'site',
-                        ]
-                    );
+                    $rows[] = [
+                        'key' => $key,
+                        'value' => (string) ($validated['settings'][$key] ?? ''),
+                        'group' => self::GROUP_MAP[$key] ?? 'site',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
+            }
+
+            if ($rows !== []) {
+                SiteSetting::upsert($rows, ['key'], ['value', 'group', 'updated_at']);
             }
 
             AuditLog::record('settings.updated', null, ['keys' => array_keys($validated['settings'])]);
         });
 
-        PublicContentCache::clear();
+        PublicContentCache::forgetSettings();
 
         return back()->with('success', 'Global site settings updated.');
     }

@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
-import { ArrowUpRight, BookOpen, Clock, Search, Tag, X } from 'lucide-react';
+import React from 'react';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowUpRight, BookOpen, Clock, Loader2, Search, Tag, X } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
+import OptimizedImage from '../Components/OptimizedImage';
+import { InsightCardsSkeleton } from '../Components/Skeletons';
+import { ErrorBanner } from '../Components/AsyncState';
+import { useDebouncedSearch } from '../hooks/useDebouncedSearch';
 
 function formatDate(dateString) {
     if (!dateString) return '';
@@ -11,30 +15,32 @@ function formatDate(dateString) {
 }
 
 export default function Insights({ posts, categories = [], availableTags = [], filters = {} }) {
-    const [search, setSearch] = useState(filters.search || '');
     const items = posts?.data || [];
     const hasFilters = Boolean(filters.search || filters.category || filters.tag);
 
+    const { search, setSearch, isSearching, searchError, retrySearch, clearSearchError, triggerSearch, triggerFilter } = useDebouncedSearch({
+        endpoint: '/insights',
+        initialSearch: filters.search || '',
+        only: ['posts', 'filters'],
+        delay: 350,
+        getParams: (normalizedSearch, overrides = {}) => ({
+            search: normalizedSearch,
+            category: overrides.category !== undefined ? overrides.category : filters.category || '',
+            tag: overrides.tag !== undefined ? overrides.tag : filters.tag || '',
+        }),
+    });
+
     const applyFilters = (next = {}) => {
-        const params = {
-            search: next.search !== undefined ? next.search : search,
-            category: next.category !== undefined ? next.category : filters.category || '',
-            tag: next.tag !== undefined ? next.tag : filters.tag || '',
-        };
-        Object.keys(params).forEach((k) => {
-            if (!params[k]) delete params[k];
-        });
-        router.get('/insights', params, { preserveScroll: true, preserveState: true });
+        triggerFilter(next);
     };
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
-        applyFilters({ search });
+        triggerSearch();
     };
 
     const resetFilters = () => {
-        setSearch('');
-        router.get('/insights', {}, { preserveScroll: true });
+        triggerFilter({ search: '', category: '', tag: '' });
     };
 
     return (
@@ -91,7 +97,11 @@ export default function Insights({ posts, categories = [], availableTags = [], f
 
                         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full lg:w-80">
                             <div className="relative flex-1">
-                                <Search className="w-4 h-4 text-[#8C96A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                {isSearching ? (
+                                    <Loader2 className="w-4 h-4 text-[#C6923A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none animate-spin" />
+                                ) : (
+                                    <Search className="w-4 h-4 text-[#8C96A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                )}
                                 <input
                                     type="search"
                                     value={search}
@@ -158,7 +168,19 @@ export default function Insights({ posts, categories = [], availableTags = [], f
                         </div>
                     )}
 
-                    {items.length === 0 ? (
+                    {searchError && (
+                        <div className="mb-8">
+                            <ErrorBanner
+                                message={searchError}
+                                onRetry={retrySearch}
+                                onDismiss={clearSearchError}
+                            />
+                        </div>
+                    )}
+
+                    {isSearching ? (
+                        <InsightCardsSkeleton count={Math.min(6, Math.max(3, items.length || 6))} />
+                    ) : items.length === 0 ? (
                         <div className="bg-white border border-[#E3E6E2] p-12 md:p-16 text-center max-w-2xl mx-auto space-y-5">
                             <div className="w-12 h-12 mx-auto rounded-[2px] bg-[#12352C]/10 text-[#12352C] flex items-center justify-center">
                                 <BookOpen className="w-5 h-5" />
@@ -209,12 +231,15 @@ export default function Insights({ posts, categories = [], availableTags = [], f
                                         key={post.id}
                                         className="group bg-white border border-[#E3E6E2] flex flex-col overflow-hidden transition-colors hover:border-[#0E1116]/35"
                                     >
-                                        <Link href={`/insights/${post.slug}`} className="block aspect-[16/10] bg-[#0E1116] overflow-hidden relative">
+                                        <Link href={`/insights/${post.slug}`} prefetch className="block aspect-[16/10] bg-[#0E1116] overflow-hidden relative">
                                             {post.featured_image_path ? (
-                                                <img
+                                                <OptimizedImage
                                                     src={post.featured_image_path}
                                                     alt={post.title}
-                                                    loading="lazy"
+                                                    width="1200"
+                                                    height="750"
+                                                    sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                                                    placeholder
                                                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                                                 />
                                             ) : (
@@ -247,7 +272,7 @@ export default function Insights({ posts, categories = [], availableTags = [], f
                                                 </div>
 
                                                 <h2 className="font-display text-2xl text-[#0E1116] leading-snug group-hover:text-[#12352C] transition-colors">
-                                                    <Link href={`/insights/${post.slug}`}>{post.title}</Link>
+                                                    <Link href={`/insights/${post.slug}`} prefetch>{post.title}</Link>
                                                 </h2>
 
                                                 <p className="text-[14.5px] text-[#47505B] leading-relaxed line-clamp-3">
@@ -261,6 +286,7 @@ export default function Insights({ posts, categories = [], availableTags = [], f
                                                 </span>
                                                 <Link
                                                     href={`/insights/${post.slug}`}
+                                                    prefetch
                                                     className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#12352C] group-hover:text-[#C6923A] transition-colors shrink-0"
                                                 >
                                                     Read Brief

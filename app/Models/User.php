@@ -3,16 +3,31 @@
 namespace App\Models;
 
 use App\Notifications\AdminResetPasswordNotification;
+use App\Services\PublicContentCache;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    protected static function booted(): void
+    {
+        static::saved(function (User $user): void {
+            if ($user->wasChanged('name')) {
+                DB::afterCommit(static fn () => PublicContentCache::forgetPosts());
+            }
+        });
+
+        static::deleted(function (): void {
+            DB::afterCommit(static fn () => PublicContentCache::forgetPosts());
+        });
+    }
 
     public const ROLE_SUPER_ADMIN = 'super_admin';
 

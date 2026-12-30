@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Archive, ArrowRight, Building2, Plus, RotateCcw, Search, Users, X } from 'lucide-react';
+import { Archive, ArrowRight, Building2, Loader2, Plus, RotateCcw, Search, Users, X } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { ListRowsSkeleton } from '../../Components/Skeletons';
+import { EmptyState, ErrorBanner } from '../../Components/AsyncState';
+import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
 
 const STATUS_BADGES = {
     onboarding: 'bg-[#FDF7EB] text-[#8F641D] border-[#E8D0A0]',
@@ -22,7 +25,19 @@ export default function Clients({
     canDelete = false,
 }) {
     const [showForm, setShowForm] = useState(false);
-    const [search, setSearch] = useState(filters.search || '');
+
+    const { search, setSearch, isSearching, searchError, retrySearch, clearSearchError, triggerSearch, triggerFilter } = useDebouncedSearch({
+        endpoint: '/admin/clients',
+        initialSearch: filters.search || '',
+        only: ['clients', 'stats', 'trashedCount', 'filters'],
+        defaults: { status: 'all' },
+        delay: 350,
+        getParams: (normalizedSearch, overrides = {}) => ({
+            search: normalizedSearch,
+            status: overrides.status !== undefined ? overrides.status : filters.status || 'all',
+            trashed: overrides.trashed !== undefined ? overrides.trashed : filters.trashed ? '1' : '',
+        }),
+    });
 
     const form = useForm({
         company_name: '',
@@ -45,15 +60,7 @@ export default function Clients({
     const rows = clients?.data || [];
 
     const navigate = (overrides = {}) => {
-        const params = {
-            search: overrides.search !== undefined ? overrides.search : search,
-            status: overrides.status !== undefined ? overrides.status : filters.status || 'all',
-            trashed: overrides.trashed !== undefined ? overrides.trashed : filters.trashed ? '1' : '',
-        };
-        if (params.status === 'all') delete params.status;
-        if (!params.search) delete params.search;
-        if (!params.trashed) delete params.trashed;
-        router.get('/admin/clients', params, { preserveScroll: true });
+        triggerFilter(overrides);
     };
 
     const submitCreate = (e) => {
@@ -142,11 +149,15 @@ export default function Clients({
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
-                            navigate({ search });
+                            triggerSearch();
                         }}
                         className="relative"
                     >
-                        <Search className="w-4 h-4 text-[#8C96A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        {isSearching ? (
+                            <Loader2 className="w-4 h-4 text-[#12352C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none animate-spin" />
+                        ) : (
+                            <Search className="w-4 h-4 text-[#8C96A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        )}
                         <input
                             type="search"
                             value={search}
@@ -300,19 +311,35 @@ export default function Clients({
                 </form>
             )}
 
+            <ErrorBanner message={searchError} onRetry={retrySearch} onDismiss={clearSearchError} />
+
             {/* Client Directory */}
-            {rows.length === 0 ? (
-                <div className="bg-white border border-[#E3E6E2] p-12 text-center space-y-3">
-                    <Building2 className="w-8 h-8 text-[#C6923A] mx-auto" />
-                    <h3 className="font-display text-2xl text-[#0E1116]">
-                        {filters.trashed ? 'No archived clients' : 'No client organizations yet'}
-                    </h3>
-                    <p className="text-[14px] text-[#5B6470] max-w-md mx-auto">
-                        {filters.trashed
-                            ? 'Soft-deleted client accounts appear here for Super Admin restoration.'
-                            : 'Create a client directly above or convert an inbound Strategy Audit lead from Audit Leads without duplicating records.'}
-                    </p>
-                </div>
+            {isSearching ? (
+                <ListRowsSkeleton rows={Math.min(5, Math.max(3, rows.length || 4))} label="Loading client organizations..." />
+            ) : rows.length === 0 ? (
+                <EmptyState
+                    icon={Building2}
+                    title={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? 'No clients match your current filters'
+                            : filters.trashed
+                              ? 'No archived clients'
+                              : 'No client organizations yet'
+                    }
+                    description={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? 'Try adjusting or clearing your search query and status filter.'
+                            : filters.trashed
+                              ? 'Soft-deleted client accounts appear here for Super Admin restoration.'
+                              : 'Create a client directly above or convert an inbound Strategy Audit lead from Audit Leads without duplicating records.'
+                    }
+                    actionLabel={filters.search || (filters.status && filters.status !== 'all') ? 'Clear filters' : undefined}
+                    onAction={
+                        filters.search || (filters.status && filters.status !== 'all')
+                            ? () => navigate({ search: '', status: 'all', trashed: '' })
+                            : undefined
+                    }
+                />
             ) : (
                 <div className="bg-white border border-[#E3E6E2] divide-y divide-[#ECEEEB]">
                     {rows.map((client) => (

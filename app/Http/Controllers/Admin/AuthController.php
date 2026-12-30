@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -38,17 +39,28 @@ class AuthController extends Controller
             'remember' => ['nullable', 'boolean'],
         ]);
 
-        $throttleKey = Str::lower($credentials['email']).'|'.$request->ip();
+        $normalizedEmail = Str::lower(trim($credentials['email']));
+        $throttleKey = $normalizedEmail.'|'.$request->ip();
+        $emailHash = substr(hash('sha256', $normalizedEmail), 0, 16);
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+            Log::warning('auth.login_throttled', [
+                'email_hash' => $emailHash,
+                'ip' => $request->ip(),
+                'retry_after' => $seconds,
+            ]);
             throw ValidationException::withMessages([
                 'email' => "Too many login attempts. Please wait {$seconds} seconds and try again.",
             ]);
         }
 
-        if (! Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password']], (bool) ($credentials['remember'] ?? false))) {
+        if (! Auth::attempt(['email' => $normalizedEmail, 'password' => $credentials['password']], (bool) ($credentials['remember'] ?? false))) {
             RateLimiter::hit($throttleKey, 60);
+            Log::warning('auth.login_failed', [
+                'email_hash' => $emailHash,
+                'ip' => $request->ip(),
+            ]);
             throw ValidationException::withMessages([
                 'email' => 'The provided credentials do not match our records.',
             ]);
@@ -57,6 +69,10 @@ class AuthController extends Controller
         $user = Auth::user();
         if (! $user || ! $user->is_active) {
             RateLimiter::hit($throttleKey, 60);
+            Log::warning('auth.login_inactive_blocked', [
+                'email_hash' => $emailHash,
+                'ip' => $request->ip(),
+            ]);
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

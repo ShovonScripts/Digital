@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
+import OptimizedImage from '../Components/OptimizedImage';
 
 export default function Capabilities({ services = [] }) {
     return (
@@ -59,13 +60,14 @@ export default function Capabilities({ services = [] }) {
 
                                     {service.image_path && (
                                         <div className="aspect-[3/2] overflow-hidden border border-[#E3E6E2] bg-[#ECEEEB]">
-                                            <img
+                                            <OptimizedImage
                                                 src={service.image_path}
                                                 alt={service.title}
                                                 width="1248"
                                                 height="832"
-                                                loading="lazy"
-                                                decoding="async"
+                                                sizes="(min-width: 1024px) 42vw, 100vw"
+                                                priority={idx === 0}
+                                                placeholder={idx !== 0}
                                                 className="w-full h-full object-cover"
                                             />
                                         </div>

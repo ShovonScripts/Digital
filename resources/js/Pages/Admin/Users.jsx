@@ -1,366 +1,24 @@
-import React, { useEffect, useState } from 'react';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Search, UserPlus, Edit3, KeyRound, Mail, Power, X, ShieldCheck } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { Head, usePage } from '@inertiajs/react';
+import { Loader2, Search, UserPlus, Edit3, KeyRound, Power, ShieldCheck } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import AdminPagination from '../../Components/Admin/AdminPagination';
+import OptimisticNotice from '../../Components/OptimisticNotice';
+import { ModalSkeleton, TableRowsSkeleton } from '../../Components/Skeletons';
+import { ModalErrorBoundary } from '../../Components/AppErrorBoundary';
+import { ErrorBanner } from '../../Components/AsyncState';
+import { useOptimisticList } from '../../hooks/useOptimisticList';
+import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
+import { optimisticRequest } from '../../lib/optimisticRequest';
+
+const UserFormModal = lazy(() => import('../../Components/Admin/UserFormModal'));
+const PasswordResetModal = lazy(() => import('../../Components/Admin/PasswordResetModal'));
 
 const ROLE_BADGES = {
     super_admin: 'bg-[#12352C] text-[#F7F8F6] border-[#12352C]',
     consultant: 'bg-[#EEF3FB] text-[#1D4E89] border-[#C7D9F2]',
     editor: 'bg-[#F7F8F6] text-[#47505B] border-[#D3D7D2]',
 };
-
-function UserFormModal({ mode, targetUser, roles, isSelf, isLastSuperAdmin, onClose }) {
-    const isEdit = mode === 'edit';
-    const { data, setData, post, patch, processing, errors } = useForm(
-        isEdit
-            ? {
-                  name: targetUser.name || '',
-                  email: targetUser.email || '',
-                  role: targetUser.role || 'editor',
-                  is_active: Boolean(targetUser.is_active),
-              }
-            : {
-                  name: '',
-                  email: '',
-                  role: 'consultant',
-                  is_active: true,
-                  password: '',
-                  password_confirmation: '',
-              }
-    );
-
-    useEffect(() => {
-        const onKey = (e) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
-
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        if (isEdit) {
-            patch(`/admin/users/${targetUser.id}`, {
-                preserveScroll: true,
-                onSuccess: () => onClose(),
-            });
-        } else {
-            post('/admin/users', {
-                preserveScroll: true,
-                onSuccess: () => onClose(),
-            });
-        }
-    };
-
-    return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={isEdit ? 'Edit Team Member' : 'Add Team Member'}
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0E1116]/75 backdrop-blur-sm p-4"
-            onClick={onClose}
-        >
-            <div
-                className="ndc-modal-enter w-full max-w-lg bg-white border border-[#E3E6E2] p-6 md:p-8 space-y-5 shadow-2xl"
-                onClick={(e) => e.stopPropagation()}
-            >
-                <div className="flex items-center justify-between border-b border-[#E3E6E2] pb-4">
-                    <div>
-                        <h2 className="font-display text-2xl text-[#0E1116]">
-                            {isEdit ? 'Edit Team Member' : 'Add Team Member'}
-                        </h2>
-                        <p className="text-[13px] text-[#47505B] mt-0.5">
-                            {isEdit
-                                ? 'Update profile details, role permissions, or account status.'
-                                : 'Provision a role-scoped administrator account for NDC Command Desk.'}
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close modal"
-                        className="text-[#47505B] hover:text-[#0E1116] p-1 cursor-pointer"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
-                </div>
-
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="space-y-1.5">
-                        <label htmlFor="u_name" className="block text-[12px] font-semibold text-[#0E1116]">
-                            Full Name *
-                        </label>
-                        <input
-                            id="u_name"
-                            type="text"
-                            required
-                            autoFocus
-                            value={data.name}
-                            onChange={(e) => setData('name', e.target.value)}
-                            className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
-                        />
-                        {errors.name && <p className="text-xs text-red-700">{errors.name}</p>}
-                    </div>
-
-                    <div className="space-y-1.5">
-                        <label htmlFor="u_email" className="block text-[12px] font-semibold text-[#0E1116]">
-                            Work Email *
-                        </label>
-                        <input
-                            id="u_email"
-                            type="email"
-                            required
-                            value={data.email}
-                            onChange={(e) => setData('email', e.target.value)}
-                            className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
-                        />
-                        {errors.email && <p className="text-xs text-red-700">{errors.email}</p>}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                            <label htmlFor="u_role" className="block text-[12px] font-semibold text-[#0E1116]">
-                                Access Role *
-                            </label>
-                            <select
-                                id="u_role"
-                                value={data.role}
-                                disabled={isEdit && isLastSuperAdmin}
-                                onChange={(e) => setData('role', e.target.value)}
-                                className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px] disabled:bg-[#F7F8F6] disabled:text-[#47505B]"
-                            >
-                                {Object.entries(roles).map(([key, label]) => (
-                                    <option key={key} value={key}>
-                                        {label}
-                                    </option>
-                                ))}
-                            </select>
-                            {isEdit && isLastSuperAdmin && (
-                                <p className="text-[11px] text-[#47505B]">
-                                    Protected: last active Super Admin.
-                                </p>
-                            )}
-                            {errors.role && <p className="text-xs text-red-700">{errors.role}</p>}
-                        </div>
-
-                        <div className="space-y-1.5 flex flex-col justify-end pb-1">
-                            <label className="flex items-center gap-2.5 text-[13px] font-medium text-[#0E1116] cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={data.is_active}
-                                    disabled={isEdit && (isSelf || isLastSuperAdmin)}
-                                    onChange={(e) => setData('is_active', e.target.checked)}
-                                />
-                                <span>Account Active</span>
-                            </label>
-                            {isEdit && isSelf && (
-                                <p className="text-[11px] text-[#47505B]">
-                                    Self-deactivation is disabled.
-                                </p>
-                            )}
-                            {errors.is_active && <p className="text-xs text-red-700">{errors.is_active}</p>}
-                        </div>
-                    </div>
-
-                    {!isEdit && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                            <div className="space-y-1.5">
-                                <label htmlFor="u_password" className="block text-[12px] font-semibold text-[#0E1116]">
-                                    Initial Password *
-                                </label>
-                                <input
-                                    id="u_password"
-                                    type="password"
-                                    required
-                                    value={data.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                    placeholder="Min 10 chars, A-z & 0-9"
-                                    className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
-                                />
-                                {errors.password && <p className="text-xs text-red-700">{errors.password}</p>}
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <label htmlFor="u_password_confirm" className="block text-[12px] font-semibold text-[#0E1116]">
-                                    Confirm Password *
-                                </label>
-                                <input
-                                    id="u_password_confirm"
-                                    type="password"
-                                    required
-                                    value={data.password_confirmation}
-                                    onChange={(e) => setData('password_confirmation', e.target.value)}
-                                    className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="pt-4 border-t border-[#E3E6E2] flex items-center justify-end gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="ndc-press px-4 py-2.5 border border-[#E3E6E2] text-[13px] font-medium rounded-[2px] cursor-pointer"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={processing}
-                            className="ndc-press bg-[#12352C] text-[#F7F8F6] px-6 py-2.5 rounded-[2px] text-[13px] font-semibold hover:bg-[#0D2821] disabled:opacity-60 cursor-pointer"
-                        >
-                            {processing ? 'Saving...' : isEdit ? 'Save Account Changes' : 'Create Account'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    );
-}
-
-function PasswordResetModal({ targetUser, onClose }) {
-    const { data, setData, patch, processing, errors, reset } = useForm({
-        password: '',
-        password_confirmation: '',
-    });
-    const [sendingLink, setSendingLink] = useState(false);
-
-    useEffect(() => {
-        const onKey = (e) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
-
-    const handleDirectReset = (e) => {
-        e.preventDefault();
-        patch(`/admin/users/${targetUser.id}/password`, {
-            preserveScroll: true,
-            onSuccess: () => {
-                reset();
-                onClose();
-            },
-        });
-    };
-
-    const handleSendLink = () => {
-        if (!window.confirm(`Send a password recovery link email to ${targetUser.email}?`)) return;
-        setSendingLink(true);
-        router.post(
-            `/admin/users/${targetUser.id}/send-reset-link`,
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => {
-                    setSendingLink(false);
-                    onClose();
-                },
-            }
-        );
-    };
-
-    return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Reset Password for ${targetUser.name}`}
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0E1116]/75 backdrop-blur-sm p-4"
-            onClick={onClose}
-        >
-            <div
-                className="ndc-modal-enter w-full max-w-md bg-white border border-[#E3E6E2] p-6 md:p-8 space-y-5 shadow-2xl"
-                onClick={(e) => e.stopPropagation()}
-            >
-                <div className="flex items-center justify-between border-b border-[#E3E6E2] pb-4">
-                    <div>
-                        <h2 className="font-display text-2xl text-[#0E1116]">Reset Password</h2>
-                        <p className="text-[13px] text-[#47505B] mt-0.5">{targetUser.email}</p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close password modal"
-                        className="text-[#47505B] hover:text-[#0E1116] p-1 cursor-pointer"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
-                </div>
-
-                {targetUser.is_active && (
-                    <div className="bg-[#F7F8F6] border border-[#E3E6E2] p-4 space-y-2.5">
-                        <p className="text-[12px] font-semibold text-[#0E1116]">
-                            Option 1 · Recommended Self-Service Link
-                        </p>
-                        <p className="text-[12px] text-[#47505B]">
-                            Dispatch a time-limited, single-use branded recovery email directly to this team member.
-                        </p>
-                        <button
-                            type="button"
-                            disabled={sendingLink}
-                            onClick={handleSendLink}
-                            className="ndc-press inline-flex items-center gap-2 bg-white border border-[#12352C] text-[#12352C] px-4 py-2 rounded-[2px] text-[12px] font-semibold hover:bg-[#12352C] hover:text-[#F7F8F6] disabled:opacity-60 cursor-pointer"
-                        >
-                            <Mail className="w-3.5 h-3.5" />
-                            {sendingLink ? 'Dispatching Email...' : 'Send Recovery Email'}
-                        </button>
-                    </div>
-                )}
-
-                <form onSubmit={handleDirectReset} className="space-y-4">
-                    <p className="text-[12px] font-semibold text-[#0E1116]">
-                        Option 2 · Set New Password Directly
-                    </p>
-                    <div className="space-y-1.5">
-                        <label htmlFor="rp_password" className="block text-[12px] font-semibold text-[#0E1116]">
-                            New Password (min 10 chars, mixed case &amp; number)
-                        </label>
-                        <input
-                            id="rp_password"
-                            type="password"
-                            required
-                            value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
-                            className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
-                        />
-                        {errors.password && <p className="text-xs text-red-700">{errors.password}</p>}
-                    </div>
-                    <div className="space-y-1.5">
-                        <label htmlFor="rp_confirm" className="block text-[12px] font-semibold text-[#0E1116]">
-                            Confirm New Password
-                        </label>
-                        <input
-                            id="rp_confirm"
-                            type="password"
-                            required
-                            value={data.password_confirmation}
-                            onChange={(e) => setData('password_confirmation', e.target.value)}
-                            className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
-                        />
-                    </div>
-
-                    <div className="pt-3 border-t border-[#E3E6E2] flex justify-end gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="ndc-press px-4 py-2 border border-[#E3E6E2] text-[13px] rounded-[2px] cursor-pointer"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={processing}
-                            className="ndc-press inline-flex items-center gap-1.5 bg-[#0E1116] text-[#F7F8F6] px-5 py-2 rounded-[2px] text-[13px] font-semibold hover:bg-[#12352C] disabled:opacity-60 cursor-pointer"
-                        >
-                            <KeyRound className="w-3.5 h-3.5" />
-                            {processing ? 'Updating...' : 'Set Password'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    );
-}
 
 export default function Users({
     users = { data: [], links: [], total: 0 },
@@ -372,27 +30,43 @@ export default function Users({
     const currentUser = props.auth?.user;
     const pageErrors = props.errors || {};
 
-    const [search, setSearch] = useState(filters.search || '');
     const [roleFilter, setRoleFilter] = useState(filters.role || 'all');
     const [statusFilter, setStatusFilter] = useState(filters.status || 'all');
     const [modalState, setModalState] = useState({ type: null, user: null });
+    const [localStats, setLocalStats] = useState(stats);
+    const [notice, setNotice] = useState(null);
 
-    const rows = users.data || [];
+    const { search, setSearch, isSearching, searchError, retrySearch, clearSearchError, triggerSearch, triggerFilter } = useDebouncedSearch({
+        endpoint: '/admin/users',
+        initialSearch: filters.search || '',
+        only: ['users', 'stats', 'filters'],
+        defaults: { role: 'all', status: 'all' },
+        delay: 350,
+        getParams: (normalizedSearch, overrides = {}) => ({
+            search: normalizedSearch,
+            role: overrides.role !== undefined ? overrides.role : roleFilter,
+            status: overrides.status !== undefined ? overrides.status : statusFilter,
+        }),
+    });
+
+    const { items: rows, patchItem } = useOptimisticList(users.data || []);
     const links = users.links || [];
 
-    const applyFilters = (nextSearch, nextRole, nextStatus) => {
-        router.get(
-            '/admin/users',
-            {
-                search: nextSearch,
-                role: nextRole,
-                status: nextStatus,
-            },
-            { preserveState: true, replace: true }
-        );
+    useEffect(() => {
+        setLocalStats(stats);
+    }, [stats]);
+
+    useEffect(() => {
+        setRoleFilter(filters.role || 'all');
+        setStatusFilter(filters.status || 'all');
+    }, [filters.role, filters.status]);
+
+    const applyFilters = (nextRole, nextStatus) => {
+        triggerFilter({ role: nextRole, status: nextStatus });
     };
 
     const handleToggleStatus = (member) => {
+        const nextActive = !member.is_active;
         const actionLabel = member.is_active ? 'deactivate' : 'activate';
         const note = member.is_active
             ? ' Their active sessions will be revoked immediately.'
@@ -400,11 +74,45 @@ export default function Users({
         if (!window.confirm(`Are you sure you want to ${actionLabel} ${member.name} (${member.email})?${note}`)) {
             return;
         }
-        router.patch(`/admin/users/${member.id}/status`, {}, { preserveScroll: true });
+
+        setNotice(null);
+        const delta = nextActive ? 1 : -1;
+        const superDelta = member.role === 'super_admin' ? delta : 0;
+
+        setLocalStats((prev) => ({
+            ...prev,
+            active: Math.max(0, (prev.active ?? 0) + delta),
+            inactive: Math.max(0, (prev.inactive ?? 0) - delta),
+            active_super_admins: Math.max(0, (prev.active_super_admins ?? 0) + superDelta),
+        }));
+
+        patchItem(
+            member.id,
+            { is_active: nextActive },
+            async (optimistic) => {
+                const res = await optimisticRequest(`/admin/users/${member.id}/status`, { method: 'PATCH' });
+                return {
+                    ...res,
+                    item: { ...optimistic, is_active: Boolean(res.user?.is_active ?? optimistic.is_active) },
+                };
+            },
+            {
+                onSuccess: (res) => setNotice({ type: 'success', message: res.message || `Updated ${member.email}.` }),
+                onError: (err) => {
+                    setLocalStats((prev) => ({
+                        ...prev,
+                        active: Math.max(0, (prev.active ?? 0) - delta),
+                        inactive: Math.max(0, (prev.inactive ?? 0) + delta),
+                        active_super_admins: Math.max(0, (prev.active_super_admins ?? 0) - superDelta),
+                    }));
+                    setNotice({ type: 'error', message: err.message });
+                },
+            }
+        );
     };
 
     const isLastSuperAdmin = (member) =>
-        member.role === 'super_admin' && member.is_active && (stats.active_super_admins ?? 0) <= 1;
+        member.role === 'super_admin' && member.is_active && (localStats.active_super_admins ?? 0) <= 1;
 
     return (
         <AdminLayout
@@ -417,21 +125,24 @@ export default function Users({
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white border border-[#E3E6E2] p-5 space-y-1">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#47505B]">Total Accounts</p>
-                    <p className="font-display text-3xl text-[#0E1116]">{stats.total ?? 0}</p>
+                    <p className="font-display text-3xl text-[#0E1116]">{localStats.total ?? 0}</p>
                 </div>
                 <div className="bg-white border border-[#E3E6E2] p-5 space-y-1">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#47505B]">Active Staff</p>
-                    <p className="font-display text-3xl text-[#12352C]">{stats.active ?? 0}</p>
+                    <p className="font-display text-3xl text-[#12352C]">{localStats.active ?? 0}</p>
                 </div>
                 <div className="bg-white border border-[#E3E6E2] p-5 space-y-1">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#47505B]">Active Super Admins</p>
-                    <p className="font-display text-3xl text-[#0E1116]">{stats.active_super_admins ?? 0}</p>
+                    <p className="font-display text-3xl text-[#0E1116]">{localStats.active_super_admins ?? 0}</p>
                 </div>
                 <div className="bg-white border border-[#E3E6E2] p-5 space-y-1">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#47505B]">Deactivated</p>
-                    <p className="font-display text-3xl text-[#7A231E]">{stats.inactive ?? 0}</p>
+                    <p className="font-display text-3xl text-[#7A231E]">{localStats.inactive ?? 0}</p>
                 </div>
             </div>
+
+            <OptimisticNotice notice={notice} onDismiss={() => setNotice(null)} />
+            <ErrorBanner message={searchError} onRetry={retrySearch} onDismiss={clearSearchError} />
 
             {(pageErrors.status || pageErrors.role || pageErrors.is_active) && (
                 <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-4 py-3 text-[13px] font-medium">
@@ -445,11 +156,15 @@ export default function Users({
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
-                            applyFilters(search, roleFilter, statusFilter);
+                            triggerSearch();
                         }}
                         className="relative w-full sm:w-56"
                     >
-                        <Search className="w-4 h-4 text-[#47505B] absolute left-3 top-1/2 -translate-y-1/2" />
+                        {isSearching ? (
+                            <Loader2 className="w-4 h-4 text-[#12352C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none animate-spin" />
+                        ) : (
+                            <Search className="w-4 h-4 text-[#47505B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        )}
                         <input
                             type="search"
                             value={search}
@@ -465,7 +180,7 @@ export default function Users({
                         value={roleFilter}
                         onChange={(e) => {
                             setRoleFilter(e.target.value);
-                            applyFilters(search, e.target.value, statusFilter);
+                            applyFilters(e.target.value, statusFilter);
                         }}
                         className="h-10 px-3 bg-white border border-[#E3E6E2] rounded-[2px] text-[13px]"
                     >
@@ -482,7 +197,7 @@ export default function Users({
                         value={statusFilter}
                         onChange={(e) => {
                             setStatusFilter(e.target.value);
-                            applyFilters(search, roleFilter, e.target.value);
+                            applyFilters(roleFilter, e.target.value);
                         }}
                         className="h-10 px-3 bg-white border border-[#E3E6E2] rounded-[2px] text-[13px]"
                     >
@@ -504,7 +219,7 @@ export default function Users({
 
             {/* Responsive Team Table */}
             <div className="bg-white border border-[#E3E6E2] overflow-hidden">
-                {rows.length === 0 ? (
+                {!isSearching && rows.length === 0 ? (
                     <div className="p-12 text-center space-y-2">
                         <p className="font-display text-2xl text-[#0E1116]">No matching team accounts</p>
                         <p className="text-[14px] text-[#47505B]">
@@ -524,7 +239,9 @@ export default function Users({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E3E6E2]">
-                                {rows.map((member) => {
+                                {isSearching ? (
+                                    <TableRowsSkeleton rows={Math.min(6, Math.max(3, rows.length || 4))} columns={5} />
+                                ) : rows.map((member) => {
                                     const selfRow = currentUser?.id === member.id;
                                     const protectedSuper = isLastSuperAdmin(member);
                                     const disableToggle = (selfRow && member.is_active) || protectedSuper;
@@ -628,54 +345,32 @@ export default function Users({
                 )}
             </div>
 
-            {links.length > 3 && (
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    {links.map((link, idx) => {
-                        const cleanLabel = String(link.label || '')
-                            .replace(/&laquo;/g, '«')
-                            .replace(/&raquo;/g, '»')
-                            .replace(/&amp;/g, '&');
-                        return link.url ? (
-                            <Link
-                                key={idx}
-                                href={link.url}
-                                preserveScroll
-                                className={`px-3 py-1.5 text-[12px] border rounded-[2px] ${
-                                    link.active
-                                        ? 'bg-[#12352C] text-white border-[#12352C]'
-                                        : 'bg-white text-[#47505B] border-[#E3E6E2] hover:border-[#12352C]'
-                                }`}
-                            >
-                                {cleanLabel}
-                            </Link>
-                        ) : (
-                            <span
-                                key={idx}
-                                className="px-3 py-1.5 text-[12px] border border-[#E3E6E2] text-[#A1AAB5] bg-[#F7F8F6] rounded-[2px]"
-                            >
-                                {cleanLabel}
-                            </span>
-                        );
-                    })}
-                </div>
-            )}
+            <AdminPagination links={links} />
 
             {(modalState.type === 'create' || modalState.type === 'edit') && (
-                <UserFormModal
-                    mode={modalState.type}
-                    targetUser={modalState.user}
-                    roles={roles}
-                    isSelf={modalState.user ? currentUser?.id === modalState.user.id : false}
-                    isLastSuperAdmin={modalState.user ? isLastSuperAdmin(modalState.user) : false}
-                    onClose={() => setModalState({ type: null, user: null })}
-                />
+                <ModalErrorBoundary onClose={() => setModalState({ type: null, user: null })}>
+                    <Suspense fallback={<ModalSkeleton variant="form" label="Loading team account dialog..." />}>
+                        <UserFormModal
+                            mode={modalState.type}
+                            targetUser={modalState.user}
+                            roles={roles}
+                            isSelf={modalState.user ? currentUser?.id === modalState.user.id : false}
+                            isLastSuperAdmin={modalState.user ? isLastSuperAdmin(modalState.user) : false}
+                            onClose={() => setModalState({ type: null, user: null })}
+                        />
+                    </Suspense>
+                </ModalErrorBoundary>
             )}
 
             {modalState.type === 'password' && modalState.user && (
-                <PasswordResetModal
-                    targetUser={modalState.user}
-                    onClose={() => setModalState({ type: null, user: null })}
-                />
+                <ModalErrorBoundary onClose={() => setModalState({ type: null, user: null })}>
+                    <Suspense fallback={<ModalSkeleton variant="compact" label="Loading password dialog..." />}>
+                        <PasswordResetModal
+                            targetUser={modalState.user}
+                            onClose={() => setModalState({ type: null, user: null })}
+                        />
+                    </Suspense>
+                </ModalErrorBoundary>
             )}
         </AdminLayout>
     );

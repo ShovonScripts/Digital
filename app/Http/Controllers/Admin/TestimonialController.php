@@ -6,12 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Testimonial;
 use App\Services\ImageOptimizer;
-use App\Services\PublicContentCache;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -28,9 +27,11 @@ class TestimonialController extends Controller
             ? Testimonial::onlyTrashed()->latest('deleted_at')
             : Testimonial::orderBy('sort_order')->latest();
 
+        $testimonials = $query->get();
+
         return Inertia::render('Admin/Testimonials', [
-            'testimonials' => $query->get(),
-            'trashedCount' => Testimonial::onlyTrashed()->count(),
+            'testimonials' => $testimonials,
+            'trashedCount' => $showTrashed ? $testimonials->count() : Testimonial::onlyTrashed()->count(),
             'showTrashed' => $showTrashed,
         ])->withViewData([
             'seo' => ['title' => 'Testimonials | NDC Admin'],
@@ -44,7 +45,7 @@ class TestimonialController extends Controller
         $data = $this->validateTestimonial($request);
 
         if ($request->hasFile('avatar')) {
-            $data['avatar_path'] = ImageOptimizer::storeOptimized($request->file('avatar'), 'uploads/testimonials', 480, 84);
+            $data['avatar_path'] = ImageOptimizer::storeOptimized($request->file('avatar'), 'uploads/testimonials', 480, 84, deferVariants: true);
         }
 
         unset($data['avatar']);
@@ -60,12 +61,10 @@ class TestimonialController extends Controller
             return $model;
         });
 
-        PublicContentCache::clear();
-
         return back()->with('success', "Testimonial from {$created->client_name} saved.");
     }
 
-    public function update(Request $request, Testimonial $testimonial): RedirectResponse
+    public function update(Request $request, Testimonial $testimonial): RedirectResponse|JsonResponse
     {
         Gate::authorize('update', $testimonial);
 
@@ -73,7 +72,7 @@ class TestimonialController extends Controller
         $oldAvatar = null;
 
         if ($request->hasFile('avatar')) {
-            $newPath = ImageOptimizer::storeOptimized($request->file('avatar'), 'uploads/testimonials', 480, 84);
+            $newPath = ImageOptimizer::storeOptimized($request->file('avatar'), 'uploads/testimonials', 480, 84, deferVariants: true);
             if ($testimonial->avatar_path && preg_match('#^/storage/uploads/testimonials/[A-Za-z0-9_-]+\.webp$#', $testimonial->avatar_path)) {
                 $oldAvatar = Str::after($testimonial->avatar_path, '/storage/');
             }
@@ -92,15 +91,22 @@ class TestimonialController extends Controller
         });
 
         if ($oldAvatar) {
-            Storage::disk('public')->delete($oldAvatar);
+            ImageOptimizer::deleteWithVariants($oldAvatar);
         }
 
-        PublicContentCache::clear();
+        $message = "Testimonial from {$testimonial->client_name} updated.";
 
-        return back()->with('success', "Testimonial from {$testimonial->client_name} updated.");
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'testimonial' => $testimonial->fresh(),
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
-    public function destroy(Testimonial $testimonial): RedirectResponse
+    public function destroy(Request $request, Testimonial $testimonial): RedirectResponse|JsonResponse
     {
         Gate::authorize('delete', $testimonial);
 
@@ -110,12 +116,17 @@ class TestimonialController extends Controller
             AuditLog::record('testimonial.deleted', $testimonial, ['client_name' => $name]);
         });
 
-        PublicContentCache::clear();
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Testimonial moved to archive.',
+                'id' => $testimonial->id,
+            ]);
+        }
 
         return back()->with('success', 'Testimonial moved to archive.');
     }
 
-    public function restore(int $id): RedirectResponse
+    public function restore(Request $request, int $id): RedirectResponse|JsonResponse
     {
         Gate::authorize('restore', Testimonial::class);
         $testimonial = Testimonial::onlyTrashed()->findOrFail($id);
@@ -125,9 +136,16 @@ class TestimonialController extends Controller
             AuditLog::record('testimonial.restored', $testimonial, ['client_name' => $testimonial->client_name]);
         });
 
-        PublicContentCache::clear();
+        $message = "Testimonial from {$testimonial->client_name} restored.";
 
-        return back()->with('success', "Testimonial from {$testimonial->client_name} restored.");
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'testimonial' => $testimonial->fresh(),
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     private function validateTestimonial(Request $request): array

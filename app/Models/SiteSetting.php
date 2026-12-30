@@ -2,14 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\InvalidatesPublicCache;
+use App\Services\PublicContentCache;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 
 class SiteSetting extends Model
 {
-    use HasFactory;
+    use HasFactory, InvalidatesPublicCache;
+
+    protected static function invalidatePublicCache(): void
+    {
+        PublicContentCache::forgetSettings();
+    }
 
     protected $fillable = [
         'key',
@@ -79,33 +84,26 @@ class SiteSetting extends Model
 
     public static function getAllCached(): array
     {
-        try {
-            if (! Schema::hasTable('site_settings')) {
-                return static::defaults();
+        $defaults = static::defaults();
+
+        return PublicContentCache::settings(function () use ($defaults) {
+            $stored = static::query()->pluck('value', 'key')->toArray();
+
+            $merged = $defaults;
+            foreach ($stored as $key => $val) {
+                if (in_array($key, self::OPTIONAL_KEYS, true)) {
+                    $merged[$key] = (string) ($val ?? '');
+                } elseif ($val !== null && $val !== '') {
+                    $merged[$key] = $val;
+                }
             }
 
-            return Cache::remember(self::CACHE_KEY, now()->addHours(12), function () {
-                $defaults = static::defaults();
-                $stored = static::query()->pluck('value', 'key')->toArray();
-
-                $merged = $defaults;
-                foreach ($stored as $key => $val) {
-                    if (in_array($key, self::OPTIONAL_KEYS, true)) {
-                        $merged[$key] = (string) ($val ?? '');
-                    } elseif ($val !== null && $val !== '') {
-                        $merged[$key] = $val;
-                    }
-                }
-
-                return $merged;
-            });
-        } catch (\Throwable) {
-            return static::defaults();
-        }
+            return $merged;
+        }, $defaults);
     }
 
     public static function clearCache(): void
     {
-        Cache::forget(self::CACHE_KEY);
+        PublicContentCache::forgetSettings();
     }
 }

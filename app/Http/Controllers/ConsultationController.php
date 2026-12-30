@@ -66,18 +66,20 @@ class ConsultationController extends Controller
 
         try {
             if ($adminEmail) {
-                Mail::to($adminEmail)->send(new ConsultationReceivedAdminMail($inquiry, $site));
+                Mail::to($adminEmail)->queue(new ConsultationReceivedAdminMail($inquiry, $site));
             }
-            Mail::to($inquiry->email)->send(new ConsultationConfirmationClientMail($inquiry, $site));
+            Mail::to($inquiry->email)->queue(new ConsultationConfirmationClientMail($inquiry, $site));
         } catch (\Throwable $e) {
-            Log::warning('Strategy Audit notification email failed to dispatch.', [
+            Log::warning('mail.queue_failed', [
+                'mailable' => 'consultation_audit',
                 'reference_code' => $inquiry->reference_code,
+                'exception' => $e::class,
                 'error' => $e->getMessage(),
             ]);
         }
 
         return back()->with([
-            'success' => 'Your Strategy Audit brief has been received. A confirmation email has been dispatched and a senior consultant will respond within one business day.',
+            'success' => 'Your Strategy Audit brief has been received. A confirmation email is queued for delivery shortly, and a senior consultant will respond within one business day.',
             'reference_code' => $inquiry->reference_code,
         ]);
     }
