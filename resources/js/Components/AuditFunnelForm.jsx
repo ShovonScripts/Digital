@@ -1,0 +1,586 @@
+import React, { useState } from 'react';
+import { useForm, usePage } from '@inertiajs/react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, MessageSquare } from 'lucide-react';
+
+const DISCIPLINES = [
+    'Strategic Business Consultancy',
+    'Video Production & Post-Production',
+    'Graphic Design & Brand Systems',
+    'Web & Mobile App Engineering',
+    'Full-Funnel Digital Marketing',
+];
+
+const BUSINESS_STAGES = [
+    'New Venture / Pre-Launch',
+    'Growing SMB (Team 2–15)',
+    'Established Business (Team 15–100)',
+    'Multi-Branch / Enterprise',
+];
+
+const BUDGET_TIERS = [
+    'Under £2,500 (Targeted Audit / Sprint)',
+    '£2,500 – £7,500',
+    '£7,500 – £20,000',
+    '£20,000+ / Full Retainer',
+    'Advise after diagnostic call',
+];
+
+const TIMELINES = [
+    'Immediate (Next 2 weeks)',
+    'Within 30 days',
+    'This quarter (60–90 days)',
+    'Exploratory planning',
+];
+
+const MODEL_DEFAULTS = {
+    'Diagnostic Sprint': {
+        disciplines: ['Strategic Business Consultancy'],
+        budget: BUDGET_TIERS[0],
+        timeline: TIMELINES[0],
+    },
+    'Flagship Build': {
+        disciplines: ['Graphic Design & Brand Systems', 'Web & Mobile App Engineering'],
+        budget: BUDGET_TIERS[2],
+        timeline: TIMELINES[1],
+    },
+    'Integrated Growth Partner': {
+        disciplines: [
+            'Strategic Business Consultancy',
+            'Video Production & Post-Production',
+            'Graphic Design & Brand Systems',
+            'Web & Mobile App Engineering',
+            'Full-Funnel Digital Marketing',
+        ],
+        budget: BUDGET_TIERS[3],
+        timeline: TIMELINES[1],
+    },
+};
+
+export default function AuditFunnelForm({ preselectedService = '', preselectedModel = '' }) {
+    const { props } = usePage();
+    const flash = props.flash || {};
+    const site = props.site || {};
+    const whatsappLink = site.whatsapp_link || 'https://wa.me/447449728800';
+
+    const modelPreset = MODEL_DEFAULTS[preselectedModel] || null;
+    const initialDisciplines =
+        preselectedService && DISCIPLINES.includes(preselectedService)
+            ? [preselectedService]
+            : modelPreset
+              ? modelPreset.disciplines
+              : ['Strategic Business Consultancy'];
+
+    const [step, setStep] = useState(1);
+    const [stepError, setStepError] = useState('');
+    const [copied, setCopied] = useState(false);
+
+    const { data, setData, post, processing, errors, reset } = useForm({
+        full_name: '',
+        email: '',
+        company_name: '',
+        website_url: '',
+        whatsapp_phone: '',
+        business_stage: BUSINESS_STAGES[1],
+        selected_disciplines: initialDisciplines,
+        budget_tier: modelPreset ? modelPreset.budget : BUDGET_TIERS[1],
+        timeline: modelPreset ? modelPreset.timeline : TIMELINES[1],
+        brief: preselectedModel ? `Engagement interest: ${preselectedModel}. ` : '',
+        preferred_channel: 'email',
+        company_fax: '',
+    });
+
+    const toggleDiscipline = (discipline) => {
+        const exists = data.selected_disciplines.includes(discipline);
+        if (exists) {
+            setData(
+                'selected_disciplines',
+                data.selected_disciplines.filter((item) => item !== discipline)
+            );
+        } else {
+            setData('selected_disciplines', [...data.selected_disciplines, discipline]);
+        }
+    };
+
+    const nextStep = (e) => {
+        if (e) e.preventDefault();
+        setStepError('');
+        if (step === 1) {
+            if (!data.selected_disciplines.length) {
+                setStepError('Select at least one discipline so we assign the right consultant.');
+                return;
+            }
+            setStep(2);
+            return;
+        }
+        if (step === 2) {
+            if (data.brief.trim().length < 20) {
+                setStepError('Please share at least 20 characters summarizing your business goals or challenge.');
+                return;
+            }
+            setStep(3);
+        }
+    };
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        if (step < 3) {
+            nextStep();
+            return;
+        }
+        setStepError('');
+        post('/audit', {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset('brief', 'company_fax');
+            },
+            onError: (errs) => {
+                if (errs.selected_disciplines) setStep(1);
+                else if (errs.brief || errs.budget_tier || errs.timeline) setStep(2);
+                else setStep(3);
+            },
+        });
+    };
+
+    const copyRef = async (code) => {
+        try {
+            await navigator.clipboard.writeText(code);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            // clipboard unavailable in restricted context
+        }
+    };
+
+    if (flash.reference_code) {
+        const whatsappMsg = encodeURIComponent(
+            `Hello NDC Team, I have submitted a Strategy Audit brief. Reference Code: ${flash.reference_code}.`
+        );
+
+        return (
+            <div className="ndc-panel-enter bg-white border border-[#E3E6E2] p-8 md:p-12 space-y-6">
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#12352C] text-[#F7F8F6]">
+                    <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <div className="space-y-2">
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
+                        Audit Brief Logged
+                    </p>
+                    <h2 className="font-display text-3xl md:text-4xl text-[#0E1116]">
+                        Thank you. Your diagnostic review is queued.
+                    </h2>
+                    <p className="text-[15px] text-[#47505B] leading-relaxed">
+                        {flash.success ||
+                            'A senior consultant will review your brief and respond within one business day.'}
+                    </p>
+                </div>
+
+                <div className="bg-[#F7F8F6] border border-[#E3E6E2] px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span className="block text-[12px] font-medium text-[#47505B]">
+                            Executive Reference Code
+                        </span>
+                        <span className="font-mono text-xl font-bold tracking-[0.06em] text-[#12352C]">
+                            {flash.reference_code}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => copyRef(flash.reference_code)}
+                        className="ndc-press inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E3E6E2] bg-white hover:border-[#12352C] text-[12px] font-semibold text-[#0E1116] rounded-[2px] cursor-pointer"
+                    >
+                        {copied ? <Check className="w-3.5 h-3.5 text-[#12352C]" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copied ? 'Copied' : 'Copy Code'}
+                    </button>
+                </div>
+
+                <div className="pt-2 flex flex-col sm:flex-row gap-3">
+                    <a
+                        href={`${whatsappLink}?text=${whatsappMsg}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ndc-press inline-flex items-center justify-center gap-2 bg-[#12352C] text-[#F7F8F6] px-6 py-3 rounded-[2px] text-[14px] font-semibold hover:bg-[#0D2821]"
+                    >
+                        <MessageSquare className="w-4 h-4" />
+                        Fast-track on WhatsApp
+                    </a>
+                    <button
+                        type="button"
+                        onClick={() => window.location.reload()}
+                        className="ndc-press inline-flex items-center justify-center border border-[#E3E6E2] text-[#0E1116] px-6 py-3 rounded-[2px] text-[14px] font-medium hover:bg-[#F7F8F6] cursor-pointer"
+                    >
+                        Submit another inquiry
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <form onSubmit={handleSubmit} className="bg-white border border-[#E3E6E2] p-6 sm:p-8 md:p-10 space-y-8" noValidate>
+            {/* Honeypot anti-spam field */}
+            <div className="hidden" aria-hidden="true">
+                <label htmlFor="company_fax">Fax Number</label>
+                <input
+                    id="company_fax"
+                    name="company_fax"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={data.company_fax}
+                    onChange={(e) => setData('company_fax', e.target.value)}
+                />
+            </div>
+
+            {preselectedModel && (
+                <div className="bg-[#F7F8F6] border-l-2 border-[#C6923A] px-4 py-3 text-[13px] text-[#0E1116]">
+                    Pre-configured for <span className="font-semibold">{preselectedModel}</span> — adjust any field below.
+                </div>
+            )}
+
+            {/* Step Indicator */}
+            <div className="flex items-center gap-3 border-b border-[#E3E6E2] pb-6">
+                {[
+                    { num: 1, label: 'Scope' },
+                    { num: 2, label: 'Context' },
+                    { num: 3, label: 'Executive Details' },
+                ].map((item, idx) => {
+                    const active = step === item.num;
+                    const done = step > item.num;
+                    return (
+                        <React.Fragment key={item.num}>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (item.num < step) setStep(item.num);
+                                }}
+                                className={`flex items-center gap-2.5 text-[13px] font-semibold transition-colors ${
+                                    active
+                                        ? 'text-[#0E1116]'
+                                        : done
+                                          ? 'text-[#12352C] cursor-pointer'
+                                          : 'text-[#A1AAB5]'
+                                }`}
+                            >
+                                <span
+                                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center text-[11px] font-bold border ${
+                                        active
+                                            ? 'bg-[#0E1116] text-white border-[#0E1116]'
+                                            : done
+                                              ? 'bg-[#12352C] text-white border-[#12352C]'
+                                              : 'bg-white text-[#A1AAB5] border-[#E3E6E2]'
+                                    }`}
+                                >
+                                    {done ? <Check className="w-3.5 h-3.5" /> : item.num}
+                                </span>
+                                <span className="hidden sm:inline">{item.label}</span>
+                            </button>
+                            {idx < 2 && <span className="flex-1 h-[1px] bg-[#E3E6E2]" />}
+                        </React.Fragment>
+                    );
+                })}
+            </div>
+
+            {stepError && (
+                <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-4 py-3 text-[14px]">
+                    {stepError}
+                </div>
+            )}
+
+            {/* STEP 1: Scope & Stage */}
+            {step === 1 && (
+                <div className="ndc-panel-enter space-y-6">
+                    <div>
+                        <h3 className="font-display text-2xl text-[#0E1116] mb-1.5">
+                            Which capabilities should we evaluate?
+                        </h3>
+                        <p className="text-[14px] text-[#47505B]">
+                            Select one or multiple in-house teams. Our consultant will coordinate the full audit.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {DISCIPLINES.map((discipline) => {
+                            const selected = data.selected_disciplines.includes(discipline);
+                            return (
+                                <button
+                                    key={discipline}
+                                    type="button"
+                                    onClick={() => toggleDiscipline(discipline)}
+                                    className={`ndc-press text-left px-4 py-3.5 border rounded-[2px] text-[14px] font-medium flex items-center justify-between gap-3 cursor-pointer ${
+                                        selected
+                                            ? 'bg-[#12352C] text-[#F7F8F6] border-[#12352C]'
+                                            : 'bg-[#F7F8F6] text-[#0E1116] border-[#E3E6E2] hover:border-[#12352C]'
+                                    }`}
+                                >
+                                    <span>{discipline}</span>
+                                    <span
+                                        className={`w-4 h-4 rounded-[2px] border inline-flex items-center justify-center shrink-0 ${
+                                            selected
+                                                ? 'border-[#C6923A] bg-[#C6923A] text-[#0E1116]'
+                                                : 'border-[#A1AAB5]'
+                                        }`}
+                                    >
+                                        {selected && <Check className="w-3 h-3" strokeWidth={3} />}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    {errors.selected_disciplines && (
+                        <p className="text-[13px] text-red-700">{errors.selected_disciplines}</p>
+                    )}
+
+                    <div className="space-y-2.5 pt-2">
+                        <label htmlFor="business_stage" className="block text-[13px] font-semibold text-[#0E1116]">
+                            Current Business Stage
+                        </label>
+                        <select
+                            id="business_stage"
+                            value={data.business_stage}
+                            onChange={(e) => setData('business_stage', e.target.value)}
+                            className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px] text-[#0E1116]"
+                        >
+                            {BUSINESS_STAGES.map((stage) => (
+                                <option key={stage} value={stage}>
+                                    {stage}
+                                </option>
+                            ))}
+                        </select>
+                        {errors.business_stage && (
+                            <p className="text-[13px] text-red-700">{errors.business_stage}</p>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* STEP 2: Context, Budget & Timeline */}
+            {step === 2 && (
+                <div className="ndc-panel-enter space-y-6">
+                    <div>
+                        <h3 className="font-display text-2xl text-[#0E1116] mb-1.5">
+                            Outline the commercial bottleneck
+                        </h3>
+                        <p className="text-[14px] text-[#47505B]">
+                            Share what is currently holding back growth, lead quality, brand authority, or delivery speed.
+                        </p>
+                    </div>
+
+                    <div className="space-y-2">
+                        <label htmlFor="brief" className="block text-[13px] font-semibold text-[#0E1116]">
+                            Project / Diagnostic Brief <span className="text-red-600">*</span>
+                        </label>
+                        <textarea
+                            id="brief"
+                            rows={5}
+                            value={data.brief}
+                            onChange={(e) => setData('brief', e.target.value)}
+                            placeholder="Example: We run a UK commercial services firm with an outdated site and inconsistent video content. We want a diagnostic roadmap, brand refresh, and lead-capture platform..."
+                            className="w-full p-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px] text-[#0E1116] leading-relaxed"
+                        />
+                        {errors.brief && <p className="text-[13px] text-red-700">{errors.brief}</p>}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <label htmlFor="budget_tier" className="block text-[13px] font-semibold text-[#0E1116]">
+                                Indicative Investment Range
+                            </label>
+                            <select
+                                id="budget_tier"
+                                value={data.budget_tier}
+                                onChange={(e) => setData('budget_tier', e.target.value)}
+                                className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px] text-[#0E1116]"
+                            >
+                                {BUDGET_TIERS.map((tier) => (
+                                    <option key={tier} value={tier}>
+                                        {tier}
+                                    </option>
+                                ))}
+                            </select>
+                            {errors.budget_tier && (
+                                <p className="text-[13px] text-red-700">{errors.budget_tier}</p>
+                            )}
+                        </div>
+
+                        <div className="space-y-2">
+                            <label htmlFor="timeline" className="block text-[13px] font-semibold text-[#0E1116]">
+                                Target Kickoff Window
+                            </label>
+                            <select
+                                id="timeline"
+                                value={data.timeline}
+                                onChange={(e) => setData('timeline', e.target.value)}
+                                className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px] text-[#0E1116]"
+                            >
+                                {TIMELINES.map((item) => (
+                                    <option key={item} value={item}>
+                                        {item}
+                                    </option>
+                                ))}
+                            </select>
+                            {errors.timeline && (
+                                <p className="text-[13px] text-red-700">{errors.timeline}</p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* STEP 3: Executive Contact Details */}
+            {step === 3 && (
+                <div className="ndc-panel-enter space-y-5">
+                    <div>
+                        <h3 className="font-display text-2xl text-[#0E1116] mb-1.5">
+                            Where should we send your diagnostic response?
+                        </h3>
+                        <p className="text-[14px] text-[#47505B]">
+                            We treat every inquiry confidentially and reply within one business day.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <label htmlFor="full_name" className="block text-[13px] font-semibold text-[#0E1116]">
+                                Full Name <span className="text-red-600">*</span>
+                            </label>
+                            <input
+                                id="full_name"
+                                type="text"
+                                required
+                                value={data.full_name}
+                                onChange={(e) => setData('full_name', e.target.value)}
+                                className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px]"
+                            />
+                            {errors.full_name && <p className="text-[13px] text-red-700">{errors.full_name}</p>}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="email" className="block text-[13px] font-semibold text-[#0E1116]">
+                                Work Email <span className="text-red-600">*</span>
+                            </label>
+                            <input
+                                id="email"
+                                type="email"
+                                required
+                                value={data.email}
+                                onChange={(e) => setData('email', e.target.value)}
+                                className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px]"
+                            />
+                            {errors.email && <p className="text-[13px] text-red-700">{errors.email}</p>}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <label htmlFor="company_name" className="block text-[13px] font-semibold text-[#0E1116]">
+                                Company / Organization <span className="text-red-600">*</span>
+                            </label>
+                            <input
+                                id="company_name"
+                                type="text"
+                                required
+                                value={data.company_name}
+                                onChange={(e) => setData('company_name', e.target.value)}
+                                className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px]"
+                            />
+                            {errors.company_name && (
+                                <p className="text-[13px] text-red-700">{errors.company_name}</p>
+                            )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="website_url" className="block text-[13px] font-semibold text-[#0E1116]">
+                                Current Website (optional)
+                            </label>
+                            <input
+                                id="website_url"
+                                type="text"
+                                placeholder="https://yourcompany.co.uk"
+                                value={data.website_url}
+                                onChange={(e) => setData('website_url', e.target.value)}
+                                className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px]"
+                            />
+                            {errors.website_url && <p className="text-[13px] text-red-700">{errors.website_url}</p>}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <label htmlFor="whatsapp_phone" className="block text-[13px] font-semibold text-[#0E1116]">
+                                WhatsApp / Direct Phone (optional)
+                            </label>
+                            <input
+                                id="whatsapp_phone"
+                                type="text"
+                                placeholder="+44 ..."
+                                value={data.whatsapp_phone}
+                                onChange={(e) => setData('whatsapp_phone', e.target.value)}
+                                className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px]"
+                            />
+                            {errors.whatsapp_phone && (
+                                <p className="text-[13px] text-red-700">{errors.whatsapp_phone}</p>
+                            )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="preferred_channel" className="block text-[13px] font-semibold text-[#0E1116]">
+                                Preferred Follow-up Channel
+                            </label>
+                            <select
+                                id="preferred_channel"
+                                value={data.preferred_channel}
+                                onChange={(e) => setData('preferred_channel', e.target.value)}
+                                className="w-full h-11 px-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px]"
+                            >
+                                <option value="email">Email Summary</option>
+                                <option value="whatsapp">WhatsApp Consultation</option>
+                                <option value="call">Scheduled Video / Phone Call</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Navigation Buttons */}
+            <div className="pt-4 border-t border-[#E3E6E2] flex items-center justify-between gap-4">
+                {step > 1 ? (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setStepError('');
+                            setStep(step - 1);
+                        }}
+                        className="ndc-press inline-flex items-center gap-2 text-[14px] font-medium text-[#47505B] hover:text-[#0E1116] px-2 py-2 cursor-pointer"
+                    >
+                        <ArrowLeft className="w-4 h-4" />
+                        Back
+                    </button>
+                ) : (
+                    <span className="text-[12px] text-[#47505B]">Step {step} of 3 · ~90 seconds</span>
+                )}
+
+                {step < 3 ? (
+                    <button
+                        key="btn-next"
+                        type="button"
+                        onClick={nextStep}
+                        className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-6 py-3 rounded-[2px] text-[14px] font-semibold hover:bg-[#0D2821] cursor-pointer"
+                    >
+                        Continue
+                        <ArrowRight className="w-4 h-4" />
+                    </button>
+                ) : (
+                    <button
+                        key="btn-submit"
+                        type="submit"
+                        disabled={processing}
+                        className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-7 py-3 rounded-[2px] text-[14px] font-semibold hover:bg-[#0D2821] disabled:opacity-60 cursor-pointer"
+                    >
+                        {processing ? 'Submitting Brief...' : 'Submit Strategy Audit Request'}
+                        <ArrowRight className="w-4 h-4" />
+                    </button>
+                )}
+            </div>
+        </form>
+    );
+}

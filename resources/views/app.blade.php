@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    @php
+        $seoTitle = $seo['title'] ?? 'Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy';
+        $seoDesc = $seo['description'] ?? 'UK-registered executive digital consultancy uniting business strategy, video production, brand design, web and mobile engineering, and digital marketing.';
+        $seoImage = $seo['image'] ?? asset('images/ndc/hero-boardroom.jpg');
+        $seoType = $seo['type'] ?? 'website';
+        $canonicalUrl = $seo['canonical'] ?? url()->current();
+    @endphp
+    <title inertia>{{ $seoTitle }}</title>
+    <meta name="description" content="{{ $seoDesc }}">
+    <link rel="canonical" href="{{ $canonicalUrl }}">
+    <meta name="theme-color" content="#0E1116">
+
+    <!-- Open Graph / Social Sharing -->
+    <meta property="og:site_name" content="Nasir Digital Consultancy">
+    <meta property="og:type" content="{{ $seoType }}">
+    <meta property="og:title" content="{{ $seoTitle }}">
+    <meta property="og:description" content="{{ $seoDesc }}">
+    <meta property="og:url" content="{{ $canonicalUrl }}">
+    <meta property="og:image" content="{{ $seoImage }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $seoTitle }}">
+    <meta name="twitter:description" content="{{ $seoDesc }}">
+    <meta name="twitter:image" content="{{ $seoImage }}">
+
+    <!-- Minimal Inline Geometric Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2312352C'/%3E%3Cpath d='M8 23V9h3.2l6.2 9.4V9h3v14h-3l-6.4-9.6V23H8z' fill='%23F7F8F6'/%3E%3Crect x='22' y='19' width='3' height='4' fill='%23C6923A'/%3E%3C/svg%3E">
+
+    <!-- Google Fonts: Newsreader + Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    @viteReactRefresh
+    @vite(['resources/css/app.css', 'resources/js/app.jsx'])
+    @inertiaHead
+</head>
+<body class="bg-[#F7F8F6] text-[#0E1116] antialiased selection:bg-[#12352C] selection:text-[#F7F8F6]">
+    @inertia
+</body>
+</html>

@@ -1,0 +1,170 @@
+import React, { useMemo, useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowUpRight, Play, Search } from 'lucide-react';
+import SiteLayout from '../Components/SiteLayout';
+import VideoModal from '../Components/VideoModal';
+
+const CATEGORIES = [
+    { key: 'all', label: 'All Disciplines' },
+    { key: 'consultancy', label: 'Strategic Consultancy' },
+    { key: 'video', label: 'Video Production' },
+    { key: 'graphics', label: 'Brand & Design' },
+    { key: 'development', label: 'Web & App Engineering' },
+    { key: 'marketing', label: 'Digital Marketing' },
+];
+
+export default function Work({ caseStudies = [], initialCategory = 'all' }) {
+    const [category, setCategory] = useState(
+        CATEGORIES.some((c) => c.key === initialCategory) ? initialCategory : 'all'
+    );
+    const [query, setQuery] = useState('');
+    const [videoState, setVideoState] = useState({ open: false, title: '', url: '', poster: '' });
+
+    const filtered = useMemo(() => {
+        return caseStudies.filter((item) => {
+            const matchesCat = category === 'all' || item.category === category;
+            const q = query.trim().toLowerCase();
+            const matchesQuery =
+                !q ||
+                item.title.toLowerCase().includes(q) ||
+                item.summary.toLowerCase().includes(q) ||
+                item.client_sector.toLowerCase().includes(q);
+            return matchesCat && matchesQuery;
+        });
+    }, [caseStudies, category, query]);
+
+    return (
+        <SiteLayout headerTone="light">
+            <Head title="Selected Work & Blueprints | Nasir Digital Consultancy (NDC)" />
+
+            <section className="bg-[#0E1116] text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
+                <div className="ndc-container space-y-6">
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
+                        Work Archive &amp; Blueprints
+                    </p>
+                    <h1 className="font-display text-4xl sm:text-5xl md:text-[56px] leading-[1.06] tracking-[-0.02em] max-w-3xl">
+                        How we diagnose, design, engineer, and scale.
+                    </h1>
+                    <p className="text-[17px] leading-relaxed text-[#A1AAB5] max-w-2xl">
+                        Representative execution blueprints demonstrating how NDC integrates multiple in-house teams around a single commercial outcome.
+                    </p>
+                </div>
+            </section>
+
+            <section className="bg-[#F7F8F6] py-14 md:py-20">
+                <div className="ndc-container space-y-10">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-6 border-b border-[#E3E6E2]">
+                        <div className="flex flex-wrap gap-2">
+                            {CATEGORIES.map((cat) => (
+                                <button
+                                    key={cat.key}
+                                    type="button"
+                                    onClick={() => setCategory(cat.key)}
+                                    className={`ndc-press px-4 py-2 text-[13px] font-medium rounded-[2px] border cursor-pointer ${
+                                        category === cat.key
+                                            ? 'bg-[#12352C] text-[#F7F8F6] border-[#12352C]'
+                                            : 'bg-white text-[#47505B] border-[#E3E6E2] hover:border-[#12352C] hover:text-[#0E1116]'
+                                    }`}
+                                >
+                                    {cat.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="relative w-full lg:w-72">
+                            <Search className="w-4 h-4 text-[#47505B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Filter blueprints..."
+                                aria-label="Filter blueprints"
+                                className="w-full h-10 pl-10 pr-3.5 bg-white border border-[#E3E6E2] rounded-[3px] text-[14px] text-[#0E1116]"
+                            />
+                        </div>
+                    </div>
+
+                    {filtered.length === 0 ? (
+                        <div className="bg-white border border-[#E3E6E2] p-12 text-center space-y-3">
+                            <p className="font-display text-2xl text-[#0E1116]">No matching blueprints found</p>
+                            <p className="text-[14px] text-[#47505B]">
+                                Clear the search term or select another discipline filter.
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                            {filtered.map((item) => (
+                                <article
+                                    key={item.slug}
+                                    className="group ndc-card-lift bg-white border border-[#E3E6E2] hover:border-[#12352C] flex flex-col overflow-hidden"
+                                >
+                                    <div className="relative aspect-[16/10] overflow-hidden bg-[#0E1116]">
+                                        <img
+                                            src={item.thumbnail_path || '/images/ndc/hero-boardroom.jpg'}
+                                            alt={item.title}
+                                            className="w-full h-full object-cover ndc-img-zoom"
+                                        />
+                                        {item.video_url && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setVideoState({
+                                                        open: true,
+                                                        title: item.title,
+                                                        url: item.video_url,
+                                                        poster: item.thumbnail_path,
+                                                    })
+                                                }
+                                                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 bg-[#0E1116]/90 text-[#F7F8F6] px-3 py-1.5 rounded-[3px] text-[12px] font-semibold hover:bg-[#C6923A] hover:text-[#0E1116] transition-colors cursor-pointer"
+                                            >
+                                                <Play className="w-3.5 h-3.5" />
+                                                Preview
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    <div className="p-6 flex flex-col justify-between flex-1 space-y-5">
+                                        <div className="space-y-2.5">
+                                            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#12352C]">
+                                                {item.client_sector}
+                                            </p>
+                                            <h2 className="font-display text-2xl leading-snug text-[#0E1116]">
+                                                <Link href={`/work/${item.slug}`} className="hover:text-[#12352C] transition-colors">
+                                                    {item.title}
+                                                </Link>
+                                            </h2>
+                                            <p className="text-[14px] text-[#47505B] leading-relaxed">
+                                                {item.summary}
+                                            </p>
+                                        </div>
+
+                                        <div className="pt-4 border-t border-[#E3E6E2] flex items-center justify-between gap-4">
+                                            <span className="text-[12px] text-[#47505B] truncate">
+                                                {(item.disciplines || []).slice(0, 2).join(' · ')}
+                                            </span>
+                                            <Link
+                                                href={`/work/${item.slug}`}
+                                                className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#12352C] hover:text-[#0D2821] shrink-0"
+                                            >
+                                                Inspect brief
+                                                <ArrowUpRight className="w-4 h-4" />
+                                            </Link>
+                                        </div>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </section>
+
+            <VideoModal
+                isOpen={videoState.open}
+                onClose={() => setVideoState((prev) => ({ ...prev, open: false }))}
+                title={videoState.title}
+                videoUrl={videoState.url}
+                poster={videoState.poster}
+            />
+        </SiteLayout>
+    );
+}
