@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Post;
 use App\Services\PublicContentCache;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 class SitemapController extends Controller
 {
@@ -15,11 +17,12 @@ class SitemapController extends Controller
         $hostKey = md5($request->getSchemeAndHttpHost());
         $cacheKey = "ndc_sitemap_xml_v{$version}_{$hostKey}";
 
-        $xml = Cache::remember($cacheKey, now()->addHours(6), function () {
+        $xml = Cache::remember($cacheKey, now()->addMinutes(30), function () {
             $staticUrls = [
                 ['loc' => url('/'), 'priority' => '1.0', 'changefreq' => 'weekly'],
                 ['loc' => url('/capabilities'), 'priority' => '0.9', 'changefreq' => 'monthly'],
                 ['loc' => url('/work'), 'priority' => '0.9', 'changefreq' => 'weekly'],
+                ['loc' => url('/insights'), 'priority' => '0.85', 'changefreq' => 'weekly'],
                 ['loc' => url('/process'), 'priority' => '0.8', 'changefreq' => 'monthly'],
                 ['loc' => url('/about'), 'priority' => '0.8', 'changefreq' => 'monthly'],
                 ['loc' => url('/audit'), 'priority' => '0.95', 'changefreq' => 'monthly'],
@@ -35,7 +38,19 @@ class SitemapController extends Controller
                 'changefreq' => 'monthly',
             ])->all();
 
-            $all = array_merge($staticUrls, $caseUrls);
+            $postUrls = [];
+            if (Schema::hasTable('posts')) {
+                $postUrls = Post::live()
+                    ->get(['slug', 'updated_at', 'published_at'])
+                    ->map(fn ($post) => [
+                        'loc' => url('/insights/'.$post->slug),
+                        'lastmod' => ($post->updated_at ?? $post->published_at ?? now())->format('Y-m-d'),
+                        'priority' => '0.75',
+                        'changefreq' => 'weekly',
+                    ])->all();
+            }
+
+            $all = array_merge($staticUrls, $caseUrls, $postUrls);
             $today = now()->format('Y-m-d');
 
             $lines = [

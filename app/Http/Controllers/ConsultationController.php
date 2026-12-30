@@ -43,6 +43,10 @@ class ConsultationController extends Controller
             $websiteUrl = 'https://'.$websiteUrl;
         }
 
+        $attribution = $request->hasSession()
+            ? (array) $request->session()->get('ndc_attribution', [])
+            : [];
+
         $inquiry = ConsultationRequest::create([
             ...$data,
             'email' => $normalizedEmail,
@@ -52,6 +56,9 @@ class ConsultationController extends Controller
             'reference_code' => ConsultationRequest::generateReferenceCode(),
             'status' => 'new',
             'ip_address' => $request->ip(),
+            'lead_source' => $attribution['lead_source'] ?? 'Direct',
+            'referrer_url' => $attribution['referrer_url'] ?? null,
+            'landing_path' => $attribution['landing_path'] ?? '/audit',
         ]);
 
         $site = SiteSetting::getAllCached();

@@ -13,23 +13,29 @@ class PageController extends Controller
 {
     public function home(): Response
     {
+        $site = SiteSetting::getAllCached();
         $services = PublicContentCache::services();
         $caseStudies = collect(PublicContentCache::caseStudies());
+        $workLimit = max(2, min(6, (int) ($site['homepage_work_limit'] ?? 4)));
 
         $featured = $caseStudies->where('is_featured', true)->values();
         if ($featured->isEmpty()) {
-            $featured = $caseStudies->take(4)->values();
+            $featured = $caseStudies->take($workLimit)->values();
         }
+
+        $showTestimonials = ($site['homepage_show_testimonials'] ?? '1') === '1';
+        $showInsights = ($site['homepage_show_insights'] ?? '1') === '1';
 
         return Inertia::render('Home', [
             'services' => $services,
             'featuredWork' => $featured,
             'allWork' => $caseStudies->values(),
-            'testimonials' => PublicContentCache::testimonials(),
+            'testimonials' => $showTestimonials ? PublicContentCache::testimonials() : [],
+            'latestInsights' => $showInsights ? PublicContentCache::latestPosts(3) : [],
         ])->withViewData([
             'seo' => [
-                'title' => 'Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy & Integrated Execution',
-                'description' => 'UK-registered executive digital consultancy uniting business strategy, cinema-grade video production, brand design, web/app engineering, and full-funnel marketing under one roof.',
+                'title' => $site['default_seo_title'] ?? 'Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy & Integrated Execution',
+                'description' => $site['default_seo_description'] ?? 'UK-registered executive digital consultancy uniting business strategy, cinema-grade video production, brand design, web/app engineering, and full-funnel marketing under one roof.',
                 'image' => asset('images/ndc/hero-boardroom.jpg'),
                 'type' => 'website',
             ],

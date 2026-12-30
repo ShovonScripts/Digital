@@ -27,8 +27,13 @@ class ConsultationRequest extends Model
         'preferred_channel',
         'status',
         'assigned_to',
+        'converted_client_id',
+        'converted_at',
         'consultant_notes',
         'ip_address',
+        'lead_source',
+        'referrer_url',
+        'landing_path',
     ];
 
     public function assignee(): BelongsTo
@@ -36,10 +41,16 @@ class ConsultationRequest extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    public function convertedClient(): BelongsTo
+    {
+        return $this->belongsTo(Client::class, 'converted_client_id');
+    }
+
     protected function casts(): array
     {
         return [
             'selected_disciplines' => 'array',
+            'converted_at' => 'datetime',
         ];
     }
 

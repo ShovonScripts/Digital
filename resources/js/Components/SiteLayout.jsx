@@ -6,6 +6,7 @@ import BrandLogo from './BrandLogo';
 const NAV_LINKS = [
     { label: 'Capabilities', href: '/capabilities' },
     { label: 'Work', href: '/work' },
+    { label: 'Insights', href: '/insights' },
     { label: 'Process', href: '/process' },
     { label: 'About', href: '/about' },
 ];
@@ -48,7 +49,20 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
     const whatsappNumber = site.whatsapp_number || '+44 7449 728800';
     const whatsappLink = site.whatsapp_link || 'https://wa.me/447449728800';
     const businessHours = site.business_hours || 'Monday – Saturday, 9:00 AM – 8:00 PM GMT';
-    const youtubeUrl = site.youtube_url || 'https://www.youtube.com/@Nasdigitalgrowth';
+    const footerSummary =
+        site.footer_summary ||
+        'Senior British consultancy uniting business diagnosis, cinema-grade video production, brand systems, web & mobile engineering, and full-funnel digital marketing.';
+    const navCtaLabel = site.nav_cta_label || 'Book Strategy Audit';
+    const showInsightsNav = String(site.nav_show_insights ?? '1') !== '0';
+
+    const visibleNavLinks = NAV_LINKS.filter((item) => showInsightsNav || item.href !== '/insights');
+
+    const socialLinks = [
+        { label: 'YouTube Channel', href: site.youtube_url, icon: true },
+        { label: 'LinkedIn', href: site.linkedin_url },
+        { label: 'X / Twitter', href: site.x_url },
+        { label: 'Instagram', href: site.instagram_url },
+    ].filter((s) => typeof s.href === 'string' && s.href.trim() !== '');
 
     return (
         <div className="min-h-screen flex flex-col bg-[#F7F8F6] text-[#0E1116]">
@@ -72,7 +86,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                     </Link>
 
                     <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-9">
-                        {NAV_LINKS.map((item) => {
+                        {visibleNavLinks.map((item) => {
                             const active = isActive(item.href);
                             return (
                                 <Link
@@ -120,7 +134,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                                     : 'bg-[#12352C] text-[#F7F8F6] hover:bg-[#0D2821]'
                             }`}
                         >
-                            Book Strategy Audit
+                            {navCtaLabel}
                             <ArrowUpRight className="w-3.5 h-3.5" />
                         </Link>
                     </div>
@@ -155,7 +169,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         >
                             Home
                         </Link>
-                        {NAV_LINKS.map((item) => (
+                        {visibleNavLinks.map((item) => (
                             <Link
                                 key={item.href}
                                 href={item.href}
@@ -172,7 +186,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                             href="/audit"
                             className="ndc-press w-full inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] py-3.5 px-5 rounded-[2px] text-[15px] font-semibold"
                         >
-                            Book Strategy Audit
+                            {navCtaLabel}
                             <ArrowUpRight className="w-4 h-4" />
                         </Link>
                         <a
@@ -200,7 +214,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         <div className="md:col-span-5 space-y-5">
                             <BrandLogo variant="light" />
                             <p className="text-[#A1AAB5] text-[15px] leading-relaxed max-w-md">
-                                Senior British consultancy uniting business diagnosis, cinema-grade video production, brand systems, web &amp; mobile engineering, and full-funnel digital marketing.
+                                {footerSummary}
                             </p>
                             <div className="pt-2 space-y-1 text-[13px] text-[#A1AAB5]">
                                 <p className="text-[#F7F8F6] font-medium">{companyName}</p>
@@ -225,6 +239,13 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                                         Work &amp; Blueprints
                                     </Link>
                                 </li>
+                                {showInsightsNav && (
+                                    <li>
+                                        <Link href="/insights" className="hover:text-white transition-colors">
+                                            Executive Insights
+                                        </Link>
+                                    </li>
+                                )}
                                 <li>
                                     <Link href="/process" className="hover:text-white transition-colors">
                                         Operating Process
@@ -263,19 +284,19 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                                         Service Level Agreement
                                     </Link>
                                 </li>
-                                {youtubeUrl && (
-                                    <li>
+                                {socialLinks.map((social) => (
+                                    <li key={social.label}>
                                         <a
-                                            href={youtubeUrl}
+                                            href={social.href}
                                             target="_blank"
                                             rel="noreferrer"
                                             className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
                                         >
-                                            <PlayCircle className="w-4 h-4 text-[#C6923A]" />
-                                            YouTube Channel
+                                            {social.icon && <PlayCircle className="w-4 h-4 text-[#C6923A]" />}
+                                            {social.label}
                                         </a>
                                     </li>
-                                )}
+                                ))}
                             </ul>
                         </div>
 

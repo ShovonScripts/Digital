@@ -21,8 +21,8 @@ class LeadController extends Controller
         $showTrashed = $request->boolean('trashed');
 
         $query = $showTrashed
-            ? ConsultationRequest::onlyTrashed()->latest('deleted_at')
-            : ConsultationRequest::query()->latest();
+            ? ConsultationRequest::onlyTrashed()->with('convertedClient:id,client_code,company_name')->latest('deleted_at')
+            : ConsultationRequest::query()->with('convertedClient:id,client_code,company_name')->latest();
 
         if (! $showTrashed && $status !== 'all' && array_key_exists($status, ConsultationRequest::STATUSES)) {
             $query->where('status', $status);

@@ -2,11 +2,15 @@ import React from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import {
     LayoutDashboard,
+    BarChart3,
     Inbox,
+    Building2,
+    FileSignature,
     Briefcase,
     Layers,
     HelpCircle,
     Quote,
+    FileText,
     Settings,
     Shield,
     Activity,
@@ -17,17 +21,53 @@ import {
 } from 'lucide-react';
 import BrandLogo from '../../Components/BrandLogo';
 
-const ALL_ADMIN_NAV = [
-    { label: 'Overview', href: '/admin', icon: LayoutDashboard, roles: ['super_admin', 'consultant', 'editor'] },
-    { label: 'Audit Leads', href: '/admin/leads', icon: Inbox, roles: ['super_admin', 'consultant'] },
-    { label: 'Work & Cases', href: '/admin/work', icon: Briefcase, roles: ['super_admin', 'editor'] },
-    { label: 'Capabilities', href: '/admin/capabilities', icon: Layers, roles: ['super_admin', 'editor'] },
-    { label: 'FAQs', href: '/admin/faqs', icon: HelpCircle, roles: ['super_admin', 'editor'] },
-    { label: 'Testimonials', href: '/admin/testimonials', icon: Quote, roles: ['super_admin', 'editor'] },
-    { label: 'Team', href: '/admin/users', icon: Users, roles: ['super_admin'] },
-    { label: 'Site Settings', href: '/admin/settings', icon: Settings, roles: ['super_admin'] },
-    { label: 'Audit Activity', href: '/admin/activity', icon: Activity, roles: ['super_admin'] },
-    { label: 'Account', href: '/admin/account', icon: Shield, roles: ['super_admin', 'consultant', 'editor'] },
+const ALL_INTERNAL = ['super_admin', 'consultant', 'project_manager', 'finance', 'editor'];
+
+const NAV_GROUPS = [
+    {
+        label: 'Command Desk',
+        items: [
+            { label: 'Overview', href: '/admin', icon: LayoutDashboard, roles: ALL_INTERNAL },
+            { label: 'Analytics', href: '/admin/analytics', icon: BarChart3, roles: ['super_admin', 'consultant'] },
+            { label: 'Audit Leads', href: '/admin/leads', icon: Inbox, roles: ['super_admin', 'consultant'] },
+        ],
+    },
+    {
+        label: 'Client Operations',
+        items: [
+            {
+                label: 'Clients',
+                href: '/admin/clients',
+                icon: Building2,
+                roles: ['super_admin', 'consultant', 'project_manager', 'finance'],
+            },
+            {
+                label: 'Proposals',
+                href: '/admin/proposals',
+                icon: FileSignature,
+                roles: ['super_admin', 'consultant', 'project_manager', 'finance'],
+            },
+        ],
+    },
+    {
+        label: 'Growth CMS',
+        items: [
+            { label: 'Work & Cases', href: '/admin/work', icon: Briefcase, roles: ['super_admin', 'editor'] },
+            { label: 'Capabilities', href: '/admin/capabilities', icon: Layers, roles: ['super_admin', 'editor'] },
+            { label: 'Insights', href: '/admin/insights', icon: FileText, roles: ['super_admin', 'editor'] },
+            { label: 'Testimonials', href: '/admin/testimonials', icon: Quote, roles: ['super_admin', 'editor'] },
+            { label: 'FAQs', href: '/admin/faqs', icon: HelpCircle, roles: ['super_admin', 'editor'] },
+        ],
+    },
+    {
+        label: 'Governance',
+        items: [
+            { label: 'Team', href: '/admin/users', icon: Users, roles: ['super_admin'] },
+            { label: 'Site Settings', href: '/admin/settings', icon: Settings, roles: ['super_admin'] },
+            { label: 'Audit Activity', href: '/admin/activity', icon: Activity, roles: ['super_admin'] },
+            { label: 'Account', href: '/admin/account', icon: Shield, roles: ALL_INTERNAL },
+        ],
+    },
 ];
 
 export default function AdminLayout({ title, subtitle, children }) {
@@ -37,12 +77,17 @@ export default function AdminLayout({ title, subtitle, children }) {
     const { post } = useForm({});
 
     const role = user?.role || 'editor';
-    const navItems = ALL_ADMIN_NAV.filter((item) => item.roles.includes(role));
+    const visibleGroups = NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => item.roles.includes(role)),
+    })).filter((group) => group.items.length > 0);
+
+    const flatNavItems = visibleGroups.flatMap((g) => g.items);
 
     const currentPath = url.split('?')[0];
     const isActive = (href) => {
         if (href === '/admin') return currentPath === '/admin';
-        return currentPath.startsWith(href);
+        return currentPath === href || currentPath.startsWith(`${href}/`);
     };
 
     return (
@@ -55,25 +100,32 @@ export default function AdminLayout({ title, subtitle, children }) {
                     </Link>
                 </div>
 
-                <nav className="flex-1 p-4 space-y-1">
-                    {navItems.map((item) => {
-                        const Icon = item.icon;
-                        const active = isActive(item.href);
-                        return (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-[2px] text-[14px] font-medium transition-colors ${
-                                    active
-                                        ? 'bg-[#12352C] text-[#F7F8F6]'
-                                        : 'text-[#A1AAB5] hover:text-white hover:bg-white/5'
-                                }`}
-                            >
-                                <Icon className={`w-4 h-4 ${active ? 'text-[#C6923A]' : ''}`} />
-                                <span>{item.label}</span>
-                            </Link>
-                        );
-                    })}
+                <nav className="flex-1 p-4 space-y-5 overflow-y-auto">
+                    {visibleGroups.map((group) => (
+                        <div key={group.label} className="space-y-1">
+                            <p className="px-3.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7F8A96]">
+                                {group.label}
+                            </p>
+                            {group.items.map((item) => {
+                                const Icon = item.icon;
+                                const active = isActive(item.href);
+                                return (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        className={`flex items-center gap-3 px-3.5 py-2 rounded-[2px] text-[13.5px] font-medium transition-colors ${
+                                            active
+                                                ? 'bg-[#12352C] text-[#F7F8F6]'
+                                                : 'text-[#A1AAB5] hover:text-white hover:bg-white/5'
+                                        }`}
+                                    >
+                                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#C6923A]' : ''}`} />
+                                        <span className="truncate">{item.label}</span>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    ))}
                 </nav>
 
                 <div className="p-4 border-t border-white/10 space-y-2">
@@ -89,7 +141,7 @@ export default function AdminLayout({ title, subtitle, children }) {
                     <div className="px-3.5 py-1.5 space-y-0.5">
                         <p className="text-[12px] text-[#F7F8F6] truncate">{user?.email}</p>
                         <p className="text-[10px] uppercase tracking-[0.1em] text-[#C6923A]">
-                            {role.replace('_', ' ')}
+                            {role.replace(/_/g, ' ')}
                         </p>
                     </div>
                     <button
@@ -118,11 +170,11 @@ export default function AdminLayout({ title, subtitle, children }) {
                     </button>
                 </header>
                 <nav className="lg:hidden flex overflow-x-auto bg-[#161B22] text-[#A1AAB5] border-b border-white/10 px-2">
-                    {navItems.map((item) => (
+                    {flatNavItems.map((item) => (
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={`whitespace-nowrap px-3.5 py-2.5 text-[13px] font-medium border-b-2 ${
+                            className={`whitespace-nowrap px-3 py-2.5 text-[12.5px] font-medium border-b-2 ${
                                 isActive(item.href)
                                     ? 'border-[#C6923A] text-white'
                                     : 'border-transparent'

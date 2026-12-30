@@ -77,17 +77,25 @@ const ENGAGEMENT_MODELS = [
     },
 ];
 
-export default function Home({ services = [], featuredWork = [], allWork = [], testimonials = [] }) {
+export default function Home({
+    services = [],
+    featuredWork = [],
+    allWork = [],
+    testimonials = [],
+    latestInsights = [],
+}) {
     const { props } = usePage();
     const site = props.site || {};
     const [activeCategory, setActiveCategory] = useState('all');
     const [videoState, setVideoState] = useState({ open: false, title: '', url: '', poster: '' });
 
+    const workLimit = Math.max(2, Math.min(6, Number(site.homepage_work_limit) || 4));
+
     const visibleWork = useMemo(() => {
         const pool = activeCategory === 'all' ? featuredWork : allWork;
-        if (activeCategory === 'all') return pool.slice(0, 4);
-        return pool.filter((item) => item.category === activeCategory).slice(0, 4);
-    }, [activeCategory, featuredWork, allWork]);
+        if (activeCategory === 'all') return pool.slice(0, workLimit);
+        return pool.filter((item) => item.category === activeCategory).slice(0, workLimit);
+    }, [activeCategory, featuredWork, allWork, workLimit]);
 
     const leadProject = visibleWork[0] || null;
     const secondaryProjects = visibleWork.slice(1);
@@ -95,7 +103,26 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
     const companyNumber = site.company_number || '15349586';
     const availability = site.availability_label || 'Accepting Q1 2027 Advisory Partners';
     const whatsappLink = site.whatsapp_link || 'https://wa.me/447449728800';
-    const showreelUrl = site.showreel_url || 'https://www.youtube.com/@Nasdigitalgrowth';
+    const showreelUrl = site.showreel_url || '';
+    const heroPrefix = site.hero_headline_prefix || 'Strategy';
+    const heroEmphasis = site.hero_headline_emphasis || 'first.';
+    const heroSuffix = site.hero_headline_suffix || 'Everything digital, built in-house.';
+    const heroSubcopy =
+        site.hero_subcopy ||
+        'Nasir Digital Consultancy diagnoses what holds your business back — then unites dedicated video editors, graphic designers, software engineers, and marketers under one accountable UK-registered firm.';
+    const heroCtaLabel = site.hero_cta_label || 'Book Strategy Audit';
+    const mandateHeading =
+        site.mandate_heading || 'Five disconnected vendors create drag. One consultancy creates leverage.';
+    const mandateSubcopy =
+        site.mandate_subcopy ||
+        'When a strategist, video editor, graphic designer, web developer, and ad buyer work in silos, leadership absorbs the coordination tax. NDC governs every craft from one written diagnosis.';
+    const closingHeading =
+        site.closing_heading || 'Ready for one accountable partner to diagnose and build?';
+    const closingSubcopy =
+        site.closing_subcopy ||
+        'Submit a 90-second Strategy Audit brief. A senior consultant reviews your business beforehand and replies within one business day.';
+    const seoTitle =
+        site.default_seo_title || 'Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy & Integrated Execution';
 
     const openShowreel = () => {
         setVideoState({
@@ -108,7 +135,7 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
 
     return (
         <SiteLayout headerTone="dark">
-            <Head title="Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy & Integrated Execution" />
+            <Head title={seoTitle} />
 
             {/* 1. SCULPTURAL ARCHITECTURAL HERO */}
             <section className="bg-[#0E1116] text-[#F7F8F6] border-b border-white/10 lg:min-h-[calc(100vh-72px)] flex flex-col justify-center">
@@ -127,11 +154,11 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
                         <div className="lg:col-span-6 flex flex-col justify-between space-y-10">
                             <div className="space-y-6">
                                 <h1 className="ndc-hero-enter font-display text-[44px] sm:text-[54px] lg:text-[64px] font-normal leading-[1.03] tracking-[-0.025em] text-[#F7F8F6]">
-                                    Strategy <span className="italic text-[#D9AC5B]">first.</span> Everything digital, built in-house.
+                                    {heroPrefix} <span className="italic text-[#D9AC5B]">{heroEmphasis}</span> {heroSuffix}
                                 </h1>
 
                                 <p className="text-[17px] leading-[1.65] text-[#A1AAB5] max-w-[52ch]">
-                                    Nasir Digital Consultancy diagnoses what holds your business back — then unites dedicated video editors, graphic designers, software engineers, and marketers under one accountable UK-registered firm.
+                                    {heroSubcopy}
                                 </p>
 
                                 <div className="flex flex-wrap items-center gap-6 pt-2">
@@ -139,7 +166,7 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
                                         href="/audit"
                                         className="ndc-press inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-[#D9AC5B]"
                                     >
-                                        Book Strategy Audit
+                                        {heroCtaLabel}
                                         <ArrowUpRight className="w-4 h-4" />
                                     </Link>
                                     <Link
@@ -194,16 +221,18 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
                                             Serving UK &amp; International Growth Businesses
                                         </p>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={openShowreel}
-                                        className="ndc-press inline-flex items-center gap-2 text-[12px] font-semibold text-[#F7F8F6] hover:text-[#D9AC5B] shrink-0 cursor-pointer"
-                                    >
-                                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#C6923A] text-[#0E1116]">
-                                            <Play className="w-3.5 h-3.5 ml-0.5" />
-                                        </span>
-                                        <span className="hidden sm:inline">Watch Showcase</span>
-                                    </button>
+                                    {showreelUrl && (
+                                        <button
+                                            type="button"
+                                            onClick={openShowreel}
+                                            className="ndc-press inline-flex items-center gap-2 text-[12px] font-semibold text-[#F7F8F6] hover:text-[#D9AC5B] shrink-0 cursor-pointer"
+                                        >
+                                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#C6923A] text-[#0E1116]">
+                                                <Play className="w-3.5 h-3.5 ml-0.5" />
+                                            </span>
+                                            <span className="hidden sm:inline">Watch Showcase</span>
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -220,12 +249,12 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
                                 The Integrated Mandate
                             </p>
                             <h2 className="font-display text-3xl sm:text-4xl md:text-[44px] leading-[1.08] tracking-[-0.02em] text-[#0E1116]">
-                                Five disconnected vendors create drag. One consultancy creates leverage.
+                                {mandateHeading}
                             </h2>
                         </div>
                         <div className="lg:col-span-5">
                             <p className="text-[15.5px] leading-[1.68] text-[#47505B]">
-                                When a strategist, video editor, graphic designer, web developer, and ad buyer work in silos, leadership absorbs the coordination tax. NDC governs every craft from one written diagnosis.
+                                {mandateSubcopy}
                             </p>
                         </div>
                     </div>
@@ -674,6 +703,67 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
                 </section>
             )}
 
+            {/* 5C. LATEST EXECUTIVE INSIGHTS (Renders ONLY when enabled AND published articles exist) */}
+            {latestInsights.length > 0 && (
+                <section className="bg-[#F7F8F6] py-16 md:py-22 border-t border-[#E3E6E2]">
+                    <div className="ndc-container space-y-10">
+                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                            <div className="space-y-2">
+                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
+                                    Executive Briefings
+                                </p>
+                                <h2 className="font-display text-3xl sm:text-4xl leading-[1.1] tracking-[-0.02em] text-[#0E1116]">
+                                    Latest insights from the consultancy desk.
+                                </h2>
+                            </div>
+                            <Link
+                                href="/insights"
+                                className="ndc-underline-link text-[14px] font-semibold text-[#12352C] shrink-0"
+                            >
+                                All briefings
+                                <ArrowRight className="w-4 h-4" />
+                            </Link>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            {latestInsights.map((post) => (
+                                <article
+                                    key={post.id}
+                                    className="bg-white border border-[#E3E6E2] p-6 flex flex-col justify-between space-y-5 hover:border-[#0E1116]/35 transition-colors"
+                                >
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-2 text-[11.5px] text-[#5B6470]">
+                                            {post.category && (
+                                                <span className="font-semibold uppercase tracking-[0.1em] text-[#12352C]">
+                                                    {post.category.name}
+                                                </span>
+                                            )}
+                                            <span>·</span>
+                                            <span>{post.reading_time_minutes || 1} min read</span>
+                                        </div>
+                                        <h3 className="font-display text-2xl leading-snug text-[#0E1116]">
+                                            <Link href={`/insights/${post.slug}`} className="hover:text-[#12352C]">
+                                                {post.title}
+                                            </Link>
+                                        </h3>
+                                        <p className="text-[14px] text-[#47505B] leading-relaxed line-clamp-3">
+                                            {post.excerpt}
+                                        </p>
+                                    </div>
+                                    <Link
+                                        href={`/insights/${post.slug}`}
+                                        className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#12352C] hover:text-[#C6923A]"
+                                    >
+                                        Read brief
+                                        <ArrowUpRight className="w-3.5 h-3.5" />
+                                    </Link>
+                                </article>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            )}
+
             {/* 6. SCULPTURAL CLOSING MANDATE (PROPORTIONED BUTTONS) */}
             <section className="bg-[#12352C] text-[#F7F8F6] py-16 md:py-20">
                 <div className="ndc-container">
@@ -683,10 +773,10 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
                                 Begin With Clarity
                             </p>
                             <h2 className="font-display text-3xl sm:text-4xl md:text-[46px] leading-[1.08] tracking-[-0.02em]">
-                                Ready for one accountable partner to diagnose and build?
+                                {closingHeading}
                             </h2>
                             <p className="text-[16px] leading-relaxed text-[#D6DDD9]">
-                                Submit a 90-second Strategy Audit brief. A senior consultant reviews your business beforehand and replies within one business day.
+                                {closingSubcopy}
                             </p>
                         </div>
 
@@ -695,7 +785,7 @@ export default function Home({ services = [], featuredWork = [], allWork = [], t
                                 href="/audit"
                                 className="ndc-press inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-[#D9AC5B]"
                             >
-                                Book Strategy Audit
+                                {heroCtaLabel}
                                 <ArrowUpRight className="w-4 h-4" />
                             </Link>
                             <a

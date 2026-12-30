@@ -30,6 +30,7 @@ class UserController extends Controller
         $status = (string) $request->query('status', 'all');
 
         $query = User::query()
+            ->where('role', '!=', User::ROLE_CLIENT)
             ->select(['id', 'name', 'email', 'role', 'is_active', 'last_login_at', 'created_at'])
             ->latest('id');
 
@@ -51,6 +52,7 @@ class UserController extends Controller
         }
 
         $statsRow = User::query()
+            ->where('role', '!=', User::ROLE_CLIENT)
             ->selectRaw('COUNT(*) as total, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_count, SUM(CASE WHEN role = ? AND is_active = 1 THEN 1 ELSE 0 END) as active_super_admins, SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as inactive_count', [User::ROLE_SUPER_ADMIN])
             ->first();
 

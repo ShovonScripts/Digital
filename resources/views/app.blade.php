@@ -4,12 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @php
-        $seoTitle = $seo['title'] ?? 'Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy';
-        $seoDesc = $seo['description'] ?? 'UK-registered executive digital consultancy uniting business strategy, video production, brand design, web and mobile engineering, and digital marketing.';
+        $siteMeta = \App\Models\SiteSetting::getAllCached();
+        $seoTitle = $seo['title'] ?? ($siteMeta['default_seo_title'] ?? 'Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy');
+        $seoDesc = $seo['description'] ?? ($siteMeta['default_seo_description'] ?? 'UK-registered executive digital consultancy uniting business strategy, video production, brand design, web and mobile engineering, and digital marketing.');
         $seoImage = $seo['image'] ?? asset('images/ndc/hero-boardroom.jpg');
         $seoType = $seo['type'] ?? 'website';
         $canonicalUrl = $seo['canonical'] ?? url()->current();
-        $siteMeta = \App\Models\SiteSetting::getAllCached();
+        $ga4Id = (! request()->is('admin') && ! request()->is('admin/*')) ? trim((string) ($siteMeta['ga4_measurement_id'] ?? '')) : '';
+        $hasValidGa4 = $ga4Id !== '' && preg_match('/^G-[A-Z0-9]{4,20}$/', $ga4Id) === 1;
         $orgSchema = [
             '@context' => 'https://schema.org',
             '@type' => 'ProfessionalService',
@@ -25,7 +27,12 @@
                 'postalCode' => 'NE4 6PN',
                 'addressCountry' => 'GB',
             ],
-            'sameAs' => array_values(array_filter([$siteMeta['youtube_url'] ?? null])),
+            'sameAs' => array_values(array_filter([
+                $siteMeta['youtube_url'] ?? null,
+                $siteMeta['linkedin_url'] ?? null,
+                $siteMeta['x_url'] ?? null,
+                $siteMeta['instagram_url'] ?? null,
+            ])),
         ];
     @endphp
     <title inertia>{{ $seoTitle }}</title>
@@ -40,6 +47,15 @@
     <meta property="og:description" content="{{ $seoDesc }}">
     <meta property="og:url" content="{{ $canonicalUrl }}">
     <meta property="og:image" content="{{ $seoImage }}">
+    @if(!empty($seo['published_time']))
+    <meta property="article:published_time" content="{{ $seo['published_time'] }}">
+    @endif
+    @if(!empty($seo['modified_time']))
+    <meta property="article:modified_time" content="{{ $seo['modified_time'] }}">
+    @endif
+    @if(!empty($seo['author']))
+    <meta name="author" content="{{ $seo['author'] }}">
+    @endif
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ $seoTitle }}">
     <meta name="twitter:description" content="{{ $seoDesc }}">
@@ -61,6 +77,15 @@
 
     @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/app.jsx'])
+    @if($hasValidGa4)
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ $ga4Id }}"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', @json($ga4Id));
+    </script>
+    @endif
     @inertiaHead
 </head>
 <body class="bg-[#F7F8F6] text-[#0E1116] antialiased selection:bg-[#12352C] selection:text-[#F7F8F6]">

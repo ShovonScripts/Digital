@@ -2,17 +2,22 @@
 
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
+use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CaseStudyController;
+use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\LeadController;
 use App\Http\Controllers\Admin\PasswordResetController;
+use App\Http\Controllers\Admin\PostController;
+use App\Http\Controllers\Admin\ProposalController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\ConsultationController;
+use App\Http\Controllers\InsightController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +29,8 @@ Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/capabilities', [PageController::class, 'capabilities'])->name('capabilities');
 Route::get('/work', [PageController::class, 'work'])->name('work');
 Route::get('/work/{slug}', [PageController::class, 'caseStudy'])->name('work.show');
+Route::get('/insights', [InsightController::class, 'index'])->name('insights.index');
+Route::get('/insights/{slug}', [InsightController::class, 'show'])->name('insights.show');
 Route::get('/process', [PageController::class, 'process'])->name('process');
 Route::get('/about', [PageController::class, 'about'])->name('about');
 Route::get('/audit', [PageController::class, 'audit'])->name('audit');
@@ -55,7 +62,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             ->name('password.update');
     });
 
-    Route::middleware(['auth', 'role:super_admin,consultant,editor'])->group(function () {
+    Route::middleware(['auth', 'role:super_admin,consultant,project_manager,finance,editor'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -63,13 +70,37 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
         Route::patch('/account/password', [AccountController::class, 'updatePassword'])->name('account.password');
 
-        // Confidential Lead CRM: Super Admin & Lead Consultants only
+        // Confidential Lead CRM & Analytics: Super Admin & Lead Consultants only
         Route::middleware('role:super_admin,consultant')->group(function () {
+            Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
             Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
             Route::get('/leads/export', [LeadController::class, 'export'])->name('leads.export');
             Route::patch('/leads/{lead}', [LeadController::class, 'update'])->name('leads.update');
+            Route::post('/leads/{lead}/convert', [ClientController::class, 'convertLead'])->name('leads.convert');
             Route::delete('/leads/{lead}', [LeadController::class, 'destroy'])->name('leads.destroy');
             Route::post('/leads/{id}/restore', [LeadController::class, 'restore'])->name('leads.restore');
+        });
+
+        // Client Operations CRM
+        Route::middleware('role:super_admin,consultant,project_manager,finance')->group(function () {
+            Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
+            Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
+            Route::get('/clients/{client}', [ClientController::class, 'show'])->name('clients.show');
+            Route::patch('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
+            Route::delete('/clients/{client}', [ClientController::class, 'destroy'])->name('clients.destroy');
+            Route::post('/clients/{id}/restore', [ClientController::class, 'restore'])->name('clients.restore');
+            Route::post('/clients/{client}/contacts', [ClientController::class, 'storeContact'])->name('clients.contacts.store');
+            Route::patch('/clients/{client}/contacts/{contact}', [ClientController::class, 'updateContact'])->name('clients.contacts.update');
+            Route::delete('/clients/{client}/contacts/{contact}', [ClientController::class, 'destroyContact'])->name('clients.contacts.destroy');
+
+            Route::get('/proposals', [ProposalController::class, 'index'])->name('proposals.index');
+            Route::post('/proposals', [ProposalController::class, 'store'])->name('proposals.store');
+            Route::get('/proposals/{proposal}', [ProposalController::class, 'show'])->name('proposals.show');
+            Route::patch('/proposals/{proposal}', [ProposalController::class, 'update'])->name('proposals.update');
+            Route::post('/proposals/{proposal}/send', [ProposalController::class, 'send'])->name('proposals.send');
+            Route::post('/proposals/{proposal}/clone-version', [ProposalController::class, 'cloneVersion'])->name('proposals.clone');
+            Route::get('/proposals/{proposal}/print', [ProposalController::class, 'print'])->name('proposals.print');
+            Route::delete('/proposals/{proposal}', [ProposalController::class, 'destroy'])->name('proposals.destroy');
         });
 
         // Content Management: Super Admin & Content Editors
@@ -96,6 +127,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/testimonials/{testimonial}', [TestimonialController::class, 'update'])->name('testimonials.update');
             Route::delete('/testimonials/{testimonial}', [TestimonialController::class, 'destroy'])->name('testimonials.destroy');
             Route::post('/testimonials/{id}/restore', [TestimonialController::class, 'restore'])->name('testimonials.restore');
+
+            Route::get('/insights', [PostController::class, 'index'])->name('insights.index');
+            Route::post('/insights', [PostController::class, 'store'])->name('insights.store');
+            Route::post('/insights/categories', [PostController::class, 'storeCategory'])->name('insights.categories.store');
+            Route::delete('/insights/categories/{category}', [PostController::class, 'destroyCategory'])->name('insights.categories.destroy');
+            Route::post('/insights/{post}', [PostController::class, 'update'])->name('insights.update');
+            Route::delete('/insights/{post}', [PostController::class, 'destroy'])->name('insights.destroy');
+            Route::post('/insights/{id}/restore', [PostController::class, 'restore'])->name('insights.restore');
         });
 
         // Global Governance, Team Management & Activity Audit Log: Super Admin only

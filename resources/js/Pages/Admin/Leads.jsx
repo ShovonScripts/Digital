@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Search, Trash2, Save, ExternalLink, Download, RotateCcw, Mail, MessageSquare } from 'lucide-react';
+import { Search, Trash2, Save, ExternalLink, Download, RotateCcw, Mail, MessageSquare, Building2, ArrowRight } from 'lucide-react';
 import AdminLayout from './AdminLayout';
 
 const STATUS_BADGES = {
@@ -32,6 +32,12 @@ function LeadRow({ lead, statuses, isTrashed }) {
 
     const restoreLead = () => {
         router.post(`/admin/leads/${lead.id}/restore`, {}, { preserveScroll: true });
+    };
+
+    const convertToClient = () => {
+        if (window.confirm(`Convert lead ${lead.reference_code} (${lead.company_name}) into a Client CRM organization?`)) {
+            router.post(`/admin/leads/${lead.id}/convert`);
+        }
     };
 
     const cleanPhone = (lead.whatsapp_phone || '').replace(/[^\d]/g, '');
@@ -83,6 +89,25 @@ function LeadRow({ lead, statuses, isTrashed }) {
                         </button>
                     ) : (
                         <>
+                            {lead.converted_client ? (
+                                <Link
+                                    href={`/admin/clients/${lead.converted_client.id}`}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#EDF5F1] border border-[#B7D4C6] text-[#12352C] text-[12.5px] font-semibold rounded-[2px] hover:bg-[#12352C] hover:text-white transition-colors"
+                                >
+                                    <Building2 className="w-3.5 h-3.5" />
+                                    {lead.converted_client.client_code}
+                                    <ArrowRight className="w-3 h-3" />
+                                </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={convertToClient}
+                                    className="ndc-press inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#12352C] text-[#F7F8F6] hover:bg-[#0D2821] text-[12.5px] font-semibold rounded-[2px] cursor-pointer"
+                                >
+                                    <Building2 className="w-3.5 h-3.5 text-[#C6923A]" />
+                                    Convert to Client
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 onClick={() => setExpanded((v) => !v)}
