@@ -80,6 +80,12 @@ export default function VideoModal({ isOpen, onClose, title, videoUrl, poster })
                 </div>
 
                 <div className="aspect-video bg-black flex items-center justify-center">
+                    {parsed.type === 'none' && (
+                        <div className="text-center px-6 space-y-2">
+                            <p className="font-display text-xl text-[#F7F8F6]">Video unavailable</p>
+                            <p className="text-sm text-[#A1AAB5]">No valid HTTPS video link is configured for this showcase yet.</p>
+                        </div>
+                    )}
                     {parsed.type === 'iframe' && (
                         <iframe
                             src={parsed.src}

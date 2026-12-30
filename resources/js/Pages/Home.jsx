@@ -9,7 +9,7 @@ import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
 
 const VideoModal = lazy(() => import('../Components/VideoModal'));
 
-const WORK_FILTERS = [
+const DEFAULT_WORK_FILTERS = [
     { key: 'all', label: 'All Work' },
     { key: 'consultancy', label: 'Consultancy' },
     { key: 'video', label: 'Video' },
@@ -18,7 +18,7 @@ const WORK_FILTERS = [
     { key: 'marketing', label: 'Marketing' },
 ];
 
-const OPERATING_STAGES = [
+const DEFAULT_OPERATING_STAGES = [
     {
         step: '01',
         title: 'Diagnose',
@@ -45,7 +45,7 @@ const OPERATING_STAGES = [
     },
 ];
 
-const ENGAGEMENT_MODELS = [
+const DEFAULT_ENGAGEMENT_MODELS = [
     {
         code: 'Model 01',
         name: 'Diagnostic Sprint',
@@ -85,6 +85,9 @@ export default function Home({
     services = [],
     featuredWork = null,
     allWork = [],
+    workCategories = [],
+    processStages = [],
+    engagementModels = [],
     testimonials = [],
     latestInsights = [],
 }) {
@@ -92,6 +95,39 @@ export default function Home({
     const site = props.site || {};
     const [activeCategory, setActiveCategory] = useState('all');
     const [videoState, setVideoState] = useState({ open: false, title: '', url: '', poster: '' });
+
+    const OPERATING_STAGES = useMemo(() => {
+        if (!Array.isArray(processStages) || processStages.length === 0) return DEFAULT_OPERATING_STAGES;
+        return processStages.map((s) => ({
+            step: s.step_number,
+            title: s.title,
+            duration: s.duration_label,
+            body: s.home_summary,
+        }));
+    }, [processStages]);
+
+    const ENGAGEMENT_MODELS = useMemo(() => {
+        if (!Array.isArray(engagementModels) || engagementModels.length === 0) return DEFAULT_ENGAGEMENT_MODELS;
+        return engagementModels.map((m) => ({
+            code: m.code,
+            name: m.name,
+            cadence: m.cadence,
+            idealFor: m.ideal_for,
+            includes: m.includes || [],
+            isHighlighted: Boolean(m.is_highlighted),
+        }));
+    }, [engagementModels]);
+
+    const WORK_FILTERS = useMemo(() => {
+        if (!Array.isArray(workCategories) || workCategories.length === 0) return DEFAULT_WORK_FILTERS;
+        return [
+            { key: 'all', label: 'All Work' },
+            ...workCategories.map((c) => ({
+                key: c.slug,
+                label: c.short_label || c.name,
+            })),
+        ];
+    }, [workCategories]);
 
     const workLimit = Math.max(2, Math.min(6, Number(site.homepage_work_limit) || 4));
 
@@ -114,6 +150,8 @@ export default function Home({
     const availability = site.availability_label || 'Accepting Q1 2027 Advisory Partners';
     const whatsappLink = site.whatsapp_link || 'https://wa.me/447449728800';
     const showreelUrl = site.showreel_url || '';
+    const heroLocationLabel = site.hero_location_label || 'Newcastle Upon Tyne, UK';
+    const heroImagePath = site.hero_image_path || '/images/ndc/hero-boardroom.webp';
     const heroPrefix = site.hero_headline_prefix || 'Strategy';
     const heroEmphasis = site.hero_headline_emphasis || 'first.';
     const heroSuffix = site.hero_headline_suffix || 'Everything digital, built in-house.';
@@ -121,11 +159,68 @@ export default function Home({
         site.hero_subcopy ||
         'Nasir Digital Consultancy diagnoses what holds your business back — then unites dedicated video editors, graphic designers, software engineers, and marketers under one accountable UK-registered firm.';
     const heroCtaLabel = site.hero_cta_label || 'Book Strategy Audit';
+    const heroSecondaryCtaLabel = site.hero_secondary_cta_label || 'Explore five disciplines';
+    const heroGlassTitle = site.hero_glass_title || 'Diagnostic-First Consultancy';
+    const heroGlassSubtitle = site.hero_glass_subtitle || 'Serving UK & International Growth Businesses';
+    const heroShowcaseLabel = site.hero_showcase_label || 'Watch Showcase';
+    const heroProofItems = useMemo(() => {
+        const fallback = [
+            { value: '5 Teams', label: 'Strategy to Marketing' },
+            { value: 'UK Ltd', label: 'England & Wales Reg.' },
+            { value: '100% IP', label: 'Code, Brand & Masters' },
+        ];
+        if (typeof site.hero_proof_items_json !== 'string' || site.hero_proof_items_json.trim() === '') return fallback;
+        try {
+            const parsed = JSON.parse(site.hero_proof_items_json);
+            return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
+        } catch {
+            return fallback;
+        }
+    }, [site.hero_proof_items_json]);
+
+    const parseLines = (raw, fallback) => {
+        if (typeof raw !== 'string' || raw.trim() === '') return fallback;
+        const lines = raw.split('\n').map((s) => s.trim()).filter(Boolean);
+        return lines.length > 0 ? lines : fallback;
+    };
+
+    const mandateEyebrow = site.mandate_eyebrow || 'The Integrated Mandate';
     const mandateHeading =
         site.mandate_heading || 'Five disconnected vendors create drag. One consultancy creates leverage.';
     const mandateSubcopy =
         site.mandate_subcopy ||
         'When a strategist, video editor, graphic designer, web developer, and ad buyer work in silos, leadership absorbs the coordination tax. NDC governs every craft from one written diagnosis.';
+    const fragmentedHeading = site.mandate_fragmented_heading || 'Fragmented Vendor Setup';
+    const fragmentedBullets = parseLines(site.mandate_fragmented_bullets, [
+        'Strategy decks disconnected from real creative and engineering execution',
+        'Video editors and media buyers operating without shared conversion telemetry',
+        'Websites launched without cohesive brand identity or qualified intake funnels',
+    ]);
+    const ndcModelHeading = site.mandate_ndc_heading || 'Nasir Digital Consultancy Model';
+    const ndcModelBullets = parseLines(site.mandate_ndc_bullets, [
+        'Every mandate opens with a senior commercial and technical diagnosis',
+        'Video, design, engineering, and marketing execute from one shared brief',
+        'One accountable UK-registered partner reporting on qualified pipeline',
+    ]);
+    const disciplinesEyebrow = site.disciplines_eyebrow || 'In-House Disciplines';
+    const disciplinesHeading = site.disciplines_heading || 'Five specialist divisions operating as one command desk.';
+    const disciplinesLinkLabel = site.disciplines_link_label || 'Compare all capabilities';
+    const workEyebrow = site.work_eyebrow || 'Selected Work & Blueprints';
+    const workHeading = site.work_heading || 'Execution architectures uniting strategy, craft, and scale.';
+    const workSubcopy = site.work_subcopy || 'Representative capability blueprints illustrating NDC multi-team delivery standards.';
+    const workLinkLabel = site.work_link_label || 'Full archive';
+    const processEyebrow = site.process_eyebrow || 'Operating Cadence';
+    const processHeading = site.process_heading || 'From initial diagnosis to compounding delivery.';
+    const processLinkLabel = site.process_link_label || 'Detailed methodology';
+    const modelsEyebrow = site.models_eyebrow || 'How Clients Engage NDC';
+    const modelsHeading = site.models_heading || 'Three structured commercial models.';
+    const modelsSubcopy = site.models_subcopy || 'Every scope is quoted transparently after diagnosis — no opaque retainer bloat.';
+    const testimonialsEyebrow = site.testimonials_eyebrow || 'Verified Client Perspectives';
+    const testimonialsHeading = site.testimonials_heading || 'Endorsed by the leadership teams we partner with.';
+    const insightsEyebrow = site.insights_eyebrow || 'Executive Briefings';
+    const insightsHeading = site.insights_heading || 'Latest insights from the consultancy desk.';
+    const insightsLinkLabel = site.insights_link_label || 'All briefings';
+    const closingEyebrow = site.closing_eyebrow || 'Begin With Clarity';
     const closingHeading =
         site.closing_heading || 'Ready for one accountable partner to diagnose and build?';
     const closingSubcopy =
@@ -148,13 +243,13 @@ export default function Home({
             <Head title={seoTitle} />
 
             {/* 1. SCULPTURAL ARCHITECTURAL HERO */}
-            <section className="bg-[#0E1116] text-[#F7F8F6] border-b border-white/10 lg:min-h-[calc(100vh-72px)] flex flex-col justify-center">
+            <section className="bg-obsidian text-[#F7F8F6] border-b border-white/10 lg:min-h-[calc(100vh-72px)] flex flex-col justify-center">
                 <div className="ndc-container py-10 lg:py-14">
                     {/* Top Architectural Metadata Rail */}
                     <div className="flex flex-wrap items-center justify-between gap-3 pb-6 mb-8 lg:mb-11 border-b border-white/10 text-[12px] text-[#A1AAB5]">
-                        <span>Newcastle Upon Tyne, UK · Company No. {companyNumber}</span>
+                        <span>{heroLocationLabel} · Company No. {companyNumber}</span>
                         <span className="inline-flex items-center gap-2 text-[#F7F8F6]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#C6923A]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-brass" />
                             {availability}
                         </span>
                     </div>
@@ -164,7 +259,7 @@ export default function Home({
                         <div className="lg:col-span-6 flex flex-col justify-between space-y-10">
                             <div className="space-y-6">
                                 <h1 className="ndc-hero-enter font-display text-[44px] sm:text-[54px] lg:text-[64px] font-normal leading-[1.03] tracking-[-0.025em] text-[#F7F8F6]">
-                                    {heroPrefix} <span className="italic text-[#D9AC5B]">{heroEmphasis}</span> {heroSuffix}
+                                    {heroPrefix} <span className="italic text-brass-soft">{heroEmphasis}</span> {heroSuffix}
                                 </h1>
 
                                 <p className="text-[17px] leading-[1.65] text-[#A1AAB5] max-w-[52ch]">
@@ -174,16 +269,16 @@ export default function Home({
                                 <div className="flex flex-wrap items-center gap-6 pt-2">
                                     <Link
                                         href="/audit"
-                                        className="ndc-press inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-[#D9AC5B]"
+                                        className="ndc-press inline-flex items-center justify-center gap-2 bg-brass text-obsidian px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-brass-soft"
                                     >
                                         {heroCtaLabel}
                                         <ArrowUpRight className="w-4 h-4" />
                                     </Link>
                                     <Link
                                         href="/capabilities"
-                                        className="ndc-underline-link text-[14px] font-medium text-[#F7F8F6] hover:text-[#D9AC5B]"
+                                        className="ndc-underline-link text-[14px] font-medium text-[#F7F8F6] hover:text-brass-soft"
                                     >
-                                        Explore five disciplines
+                                        {heroSecondaryCtaLabel}
                                         <ArrowRight className="w-4 h-4" />
                                     </Link>
                                 </div>
@@ -191,18 +286,12 @@ export default function Home({
 
                             {/* Bottom Architectural Proof Ledger */}
                             <div className="pt-6 border-t border-white/10 grid grid-cols-3 gap-4 sm:gap-6 text-[13px]">
-                                <div>
-                                    <p className="font-display text-xl sm:text-2xl text-[#F7F8F6]">5 Teams</p>
-                                    <p className="text-[#A1AAB5] text-[12px] mt-0.5">Strategy to Marketing</p>
-                                </div>
-                                <div>
-                                    <p className="font-display text-xl sm:text-2xl text-[#F7F8F6]">UK Ltd</p>
-                                    <p className="text-[#A1AAB5] text-[12px] mt-0.5">England &amp; Wales Reg.</p>
-                                </div>
-                                <div>
-                                    <p className="font-display text-xl sm:text-2xl text-[#F7F8F6]">100% IP</p>
-                                    <p className="text-[#A1AAB5] text-[12px] mt-0.5">Code, Brand &amp; Masters</p>
-                                </div>
+                                {heroProofItems.map((proof, idx) => (
+                                    <div key={idx}>
+                                        <p className="font-display text-xl sm:text-2xl text-[#F7F8F6]">{proof.value}</p>
+                                        <p className="text-[#A1AAB5] text-[12px] mt-0.5">{proof.label}</p>
+                                    </div>
+                                ))}
                             </div>
                         </div>
 
@@ -210,7 +299,7 @@ export default function Home({
                         <div className="lg:col-span-6">
                             <div className="relative group h-full aspect-[3/2] lg:aspect-auto lg:min-h-[520px] overflow-hidden border border-white/15 bg-[#161B22]">
                                 <OptimizedImage
-                                    src="/images/ndc/hero-boardroom.webp"
+                                    src={heroImagePath}
                                     alt="Nasir Digital Consultancy executive strategy boardroom in natural British daylight"
                                     width="1248"
                                     height="832"
@@ -220,27 +309,27 @@ export default function Home({
                                 />
                                 <div
                                     aria-hidden="true"
-                                    className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#0E1116]/85 via-[#0E1116]/35 to-transparent"
+                                    className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-obsidian/85 via-obsidian/35 to-transparent"
                                 />
-                                <div className="ndc-glass absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5 bg-[#0E1116]/72 backdrop-blur-md border border-white/15 px-5 py-3.5 flex items-center justify-between gap-4">
+                                <div className="ndc-glass absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5 bg-obsidian/72 backdrop-blur-md border border-white/15 px-5 py-3.5 flex items-center justify-between gap-4">
                                     <div className="min-w-0">
                                         <p className="text-[13px] font-medium text-[#F7F8F6] truncate">
-                                            Diagnostic-First Consultancy
+                                            {heroGlassTitle}
                                         </p>
                                         <p className="text-[12px] text-[#A1AAB5] truncate">
-                                            Serving UK &amp; International Growth Businesses
+                                            {heroGlassSubtitle}
                                         </p>
                                     </div>
                                     {showreelUrl && (
                                         <button
                                             type="button"
                                             onClick={openShowreel}
-                                            className="ndc-press inline-flex items-center gap-2 text-[12px] font-semibold text-[#F7F8F6] hover:text-[#D9AC5B] shrink-0 cursor-pointer"
+                                            className="ndc-press inline-flex items-center gap-2 text-[12px] font-semibold text-[#F7F8F6] hover:text-brass-soft shrink-0 cursor-pointer"
                                         >
-                                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#C6923A] text-[#0E1116]">
+                                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-brass text-obsidian">
                                                 <Play className="w-3.5 h-3.5 ml-0.5" />
                                             </span>
-                                            <span className="hidden sm:inline">Watch Showcase</span>
+                                            <span className="hidden sm:inline">{heroShowcaseLabel}</span>
                                         </button>
                                     )}
                                 </div>
@@ -255,8 +344,8 @@ export default function Home({
                 <div className="ndc-container space-y-12">
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
                         <div className="lg:col-span-7 space-y-3">
-                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
-                                The Integrated Mandate
+                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-forest">
+                                {mandateEyebrow}
                             </p>
                             <h2 className="font-display text-3xl sm:text-4xl md:text-[44px] leading-[1.08] tracking-[-0.02em] text-[#0E1116]">
                                 {mandateHeading}
@@ -272,41 +361,29 @@ export default function Home({
                     <div className="grid grid-cols-1 md:grid-cols-2 border-t border-[#E3E6E2]">
                         <div className="py-8 md:pr-10 border-b md:border-b-0 md:border-r border-[#E3E6E2] space-y-4">
                             <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#47505B]">
-                                Fragmented Vendor Setup
+                                {fragmentedHeading}
                             </p>
                             <ul className="space-y-3 text-[15px] text-[#47505B]">
-                                <li className="flex gap-3">
-                                    <span className="text-[#A1AAB5]">—</span>
-                                    <span>Strategy decks disconnected from real creative and engineering execution</span>
-                                </li>
-                                <li className="flex gap-3">
-                                    <span className="text-[#A1AAB5]">—</span>
-                                    <span>Video editors and media buyers operating without shared conversion telemetry</span>
-                                </li>
-                                <li className="flex gap-3">
-                                    <span className="text-[#A1AAB5]">—</span>
-                                    <span>Websites launched without cohesive brand identity or qualified intake funnels</span>
-                                </li>
+                                {fragmentedBullets.map((line, idx) => (
+                                    <li key={idx} className="flex gap-3">
+                                        <span className="text-[#A1AAB5]">—</span>
+                                        <span>{line}</span>
+                                    </li>
+                                ))}
                             </ul>
                         </div>
 
                         <div className="py-8 md:pl-10 space-y-4">
-                            <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#12352C]">
-                                Nasir Digital Consultancy Model
+                            <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-forest">
+                                {ndcModelHeading}
                             </p>
                             <ul className="space-y-3 text-[15px] text-[#0E1116]">
-                                <li className="flex gap-3">
-                                    <span className="text-[#C6923A] font-semibold">01</span>
-                                    <span>Every mandate opens with a senior commercial and technical diagnosis</span>
-                                </li>
-                                <li className="flex gap-3">
-                                    <span className="text-[#C6923A] font-semibold">02</span>
-                                    <span>Video, design, engineering, and marketing execute from one shared brief</span>
-                                </li>
-                                <li className="flex gap-3">
-                                    <span className="text-[#C6923A] font-semibold">03</span>
-                                    <span>One accountable UK-registered partner reporting on qualified pipeline</span>
-                                </li>
+                                {ndcModelBullets.map((line, idx) => (
+                                    <li key={idx} className="flex gap-3">
+                                        <span className="text-brass font-semibold">{String(idx + 1).padStart(2, '0')}</span>
+                                        <span>{line}</span>
+                                    </li>
+                                ))}
                             </ul>
                         </div>
                     </div>
@@ -318,18 +395,18 @@ export default function Home({
                 <div className="ndc-container space-y-10">
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                         <div className="space-y-3 max-w-2xl">
-                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
-                                In-House Disciplines
+                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-forest">
+                                {disciplinesEyebrow}
                             </p>
                             <h2 className="font-display text-3xl sm:text-4xl md:text-[44px] leading-[1.08] tracking-[-0.02em] text-[#0E1116]">
-                                Five specialist divisions operating as one command desk.
+                                {disciplinesHeading}
                             </h2>
                         </div>
                         <Link
                             href="/capabilities"
-                            className="ndc-underline-link text-[14px] font-semibold text-[#12352C] shrink-0"
+                            className="ndc-underline-link text-[14px] font-semibold text-forest shrink-0"
                         >
-                            Compare all capabilities
+                            {disciplinesLinkLabel}
                             <ArrowRight className="w-4 h-4" />
                         </Link>
                     </div>
@@ -339,25 +416,25 @@ export default function Home({
             </section>
 
             {/* 4. SELECTED WORK & EXECUTION ARCHITECTURE (ZERO IMAGE RECYCLING) */}
-            <section className="ndc-cv-auto bg-[#0E1116] text-[#F7F8F6] py-16 md:py-22 border-b border-white/10">
+            <section className="ndc-cv-auto bg-obsidian text-[#F7F8F6] py-16 md:py-22 border-b border-white/10">
                 <div className="ndc-container space-y-10">
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                         <div className="space-y-3 max-w-2xl">
-                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                                Selected Work &amp; Blueprints
+                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brass">
+                                {workEyebrow}
                             </p>
                             <h2 className="font-display text-3xl sm:text-4xl md:text-[44px] leading-[1.08] tracking-[-0.02em]">
-                                Execution architectures uniting strategy, craft, and scale.
+                                {workHeading}
                             </h2>
                             <p className="text-[14px] text-[#A1AAB5]">
-                                Representative capability blueprints illustrating NDC multi-team delivery standards.
+                                {workSubcopy}
                             </p>
                         </div>
                         <Link
                             href="/work"
                             className="ndc-underline-link text-[14px] font-semibold text-[#F7F8F6] shrink-0"
                         >
-                            Full archive
+                            {workLinkLabel}
                             <ArrowRight className="w-4 h-4" />
                         </Link>
                     </div>
@@ -535,18 +612,18 @@ export default function Home({
                     <div className="space-y-10">
                         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                             <div className="space-y-3 max-w-2xl">
-                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
-                                    Operating Cadence
+                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-forest">
+                                    {processEyebrow}
                                 </p>
                                 <h2 className="font-display text-3xl sm:text-4xl md:text-[44px] leading-[1.08] tracking-[-0.02em] text-[#0E1116]">
-                                    From initial diagnosis to compounding delivery.
+                                    {processHeading}
                                 </h2>
                             </div>
                             <Link
                                 href="/process"
-                                className="ndc-underline-link text-[14px] font-semibold text-[#12352C] shrink-0"
+                                className="ndc-underline-link text-[14px] font-semibold text-forest shrink-0"
                             >
-                                Detailed methodology
+                                {processLinkLabel}
                                 <ArrowRight className="w-4 h-4" />
                             </Link>
                         </div>
@@ -555,13 +632,13 @@ export default function Home({
                             {OPERATING_STAGES.map((stage) => (
                                 <div
                                     key={stage.step}
-                                    className="p-7 border-r border-b border-[#E3E6E2] space-y-4"
+                                    className="p-7 border-r border-b border-[#E3E6E2] space-y-4 min-w-0"
                                 >
-                                    <div className="flex items-baseline justify-between">
-                                        <span className="font-display text-3xl text-[#12352C]">{stage.step}</span>
-                                        <span className="text-[12px] font-medium text-[#47505B]">{stage.duration}</span>
+                                    <div className="flex items-baseline justify-between gap-2">
+                                        <span className="font-display text-3xl text-forest shrink-0">{stage.step}</span>
+                                        <span className="text-[12px] font-medium text-[#47505B] text-right">{stage.duration}</span>
                                     </div>
-                                    <h3 className="font-display text-2xl text-[#0E1116] whitespace-nowrap">
+                                    <h3 className="font-display text-[22px] leading-snug text-[#0E1116]">
                                         {stage.title}
                                     </h3>
                                     <p className="text-[14px] leading-[1.65] text-[#47505B]">{stage.body}</p>
@@ -574,21 +651,21 @@ export default function Home({
                     <div className="space-y-8 pt-4 border-t border-[#E3E6E2]">
                         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                             <div className="space-y-2">
-                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
-                                    How Clients Engage NDC
+                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-forest">
+                                    {modelsEyebrow}
                                 </p>
                                 <h3 className="font-display text-3xl text-[#0E1116]">
-                                    Three structured commercial models.
+                                    {modelsHeading}
                                 </h3>
                             </div>
                             <p className="text-[14px] text-[#47505B] max-w-md">
-                                Every scope is quoted transparently after diagnosis — no opaque retainer bloat.
+                                {modelsSubcopy}
                             </p>
                         </div>
 
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                             {ENGAGEMENT_MODELS.map((model, idx) => {
-                                const isPartner = idx === 2;
+                                const isPartner = model.isHighlighted !== undefined ? model.isHighlighted : idx === 2;
                                 return (
                                     <div
                                         key={model.name}
@@ -657,11 +734,11 @@ export default function Home({
                 <section className="ndc-cv-auto bg-white py-16 md:py-22 border-t border-[#E3E6E2]">
                     <div className="ndc-container space-y-10">
                         <div className="space-y-3 max-w-2xl">
-                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
-                                Verified Client Perspectives
+                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-forest">
+                                {testimonialsEyebrow}
                             </p>
                             <h2 className="font-display text-3xl sm:text-4xl leading-[1.1] tracking-[-0.02em] text-[#0E1116]">
-                                Endorsed by the leadership teams we partner with.
+                                {testimonialsHeading}
                             </h2>
                         </div>
 
@@ -720,18 +797,18 @@ export default function Home({
                     <div className="ndc-container space-y-10">
                         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                             <div className="space-y-2">
-                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#12352C]">
-                                    Executive Briefings
+                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-forest">
+                                    {insightsEyebrow}
                                 </p>
                                 <h2 className="font-display text-3xl sm:text-4xl leading-[1.1] tracking-[-0.02em] text-[#0E1116]">
-                                    Latest insights from the consultancy desk.
+                                    {insightsHeading}
                                 </h2>
                             </div>
                             <Link
                                 href="/insights"
-                                className="ndc-underline-link text-[14px] font-semibold text-[#12352C] shrink-0"
+                                className="ndc-underline-link text-[14px] font-semibold text-forest shrink-0"
                             >
-                                All briefings
+                                {insightsLinkLabel}
                                 <ArrowRight className="w-4 h-4" />
                             </Link>
                         </div>
@@ -776,12 +853,12 @@ export default function Home({
             )}
 
             {/* 6. SCULPTURAL CLOSING MANDATE (PROPORTIONED BUTTONS) */}
-            <section className="ndc-cv-auto bg-[#12352C] text-[#F7F8F6] py-16 md:py-20">
+            <section className="ndc-cv-auto bg-forest text-[#F7F8F6] py-16 md:py-20">
                 <div className="ndc-container">
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-10">
                         <div className="space-y-4 max-w-2xl">
-                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                                Begin With Clarity
+                            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brass">
+                                {closingEyebrow}
                             </p>
                             <h2 className="font-display text-3xl sm:text-4xl md:text-[46px] leading-[1.08] tracking-[-0.02em]">
                                 {closingHeading}
@@ -794,7 +871,7 @@ export default function Home({
                         <div className="flex flex-wrap items-center gap-3.5 shrink-0">
                             <Link
                                 href="/audit"
-                                className="ndc-press inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-[#D9AC5B]"
+                                className="ndc-press inline-flex items-center justify-center gap-2 bg-brass text-obsidian px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-brass-soft"
                             >
                                 {heroCtaLabel}
                                 <ArrowUpRight className="w-4 h-4" />

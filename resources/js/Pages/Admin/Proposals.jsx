@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowRight, FileSignature, Loader2, Plus, Printer, Search, Trash2, X } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import AdminPagination from '../../Components/Admin/AdminPagination';
 import { ListRowsSkeleton } from '../../Components/Skeletons';
 import { EmptyState, ErrorBanner } from '../../Components/AsyncState';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
@@ -135,7 +136,7 @@ export default function Proposals({
                     >
                         All
                     </button>
-                    {['draft', 'sent', 'viewed', 'revision_requested', 'accepted', 'declined'].map((key) => (
+                    {['draft', 'sent', 'viewed', 'revision_requested', 'accepted', 'declined', 'expired'].map((key) => (
                         <button
                             key={key}
                             type="button"
@@ -372,6 +373,14 @@ export default function Proposals({
                         </div>
                     </div>
 
+                    {Object.keys(form.errors).length > 0 && (
+                        <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-4 py-3 text-[13px] space-y-1">
+                            {Object.values(form.errors).map((msg, i) => (
+                                <p key={i}>{msg}</p>
+                            ))}
+                        </div>
+                    )}
+
                     <div className="flex justify-end gap-3 pt-3 border-t border-[#E3E6E2]">
                         <button
                             type="button"
@@ -466,6 +475,8 @@ export default function Proposals({
                     ))}
                 </div>
             )}
+
+            <AdminPagination links={proposals?.links || []} className="pt-2" />
         </AdminLayout>
     );
 }

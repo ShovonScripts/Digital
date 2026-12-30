@@ -24,8 +24,8 @@ class PostController extends Controller
     {
         Gate::authorize('viewAny', Post::class);
 
-        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
-        $status = (string) $request->query('status', 'all');
+        $search = mb_substr(trim($this->queryStringParam($request, 'search')), 0, 120);
+        $status = $this->queryStringParam($request, 'status', 'all');
         $showTrashed = $request->boolean('trashed');
 
         $query = $showTrashed
@@ -37,11 +37,11 @@ class PostController extends Controller
         }
 
         if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
+            $escaped = $this->escapeLike($search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('title', 'like', "%{$escaped}%")
-                    ->orWhere('slug', 'like', "%{$escaped}%")
-                    ->orWhere('excerpt', 'like', "%{$escaped}%");
+                $q->whereRaw("title LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("slug LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("excerpt LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
             });
         }
 
@@ -88,28 +88,38 @@ class PostController extends Controller
         $data['reading_time_minutes'] = Post::calculateReadingTime($data['content']);
         $data['published_at'] = $this->resolvePublishedAt($data['status'], $data['published_at'] ?? null);
 
+        $newImageRelPath = null;
         if ($request->hasFile('featured_image')) {
             $data['featured_image_path'] = ImageOptimizer::storeOptimized(
                 $request->file('featured_image'),
                 'uploads/insights',
                 1400,
                 84,
-                deferVariants: true
+                deferVariants: true,
+                errorKey: 'featured_image'
             );
+            $newImageRelPath = Str::after($data['featured_image_path'], '/storage/');
         }
 
         unset($data['featured_image'], $data['remove_featured_image']);
 
-        $created = DB::transaction(function () use ($data) {
-            $post = Post::create($data);
-            AuditLog::record('post.created', $post, [
-                'title' => $post->title,
-                'slug' => $post->slug,
-                'status' => $post->status,
-            ]);
+        try {
+            $created = DB::transaction(function () use ($data) {
+                $post = Post::create($data);
+                AuditLog::record('post.created', $post, [
+                    'title' => $post->title,
+                    'slug' => $post->slug,
+                    'status' => $post->status,
+                ]);
 
-            return $post;
-        });
+                return $post;
+            });
+        } catch (\Throwable $e) {
+            if ($newImageRelPath) {
+                ImageOptimizer::deleteWithVariants($newImageRelPath);
+            }
+            throw $e;
+        }
 
         return back()->with('success', "Article \"{$created->title}\" created.");
     }
@@ -130,6 +140,7 @@ class PostController extends Controller
         );
 
         $oldImageToDelete = null;
+        $newImageRelPath = null;
 
         if ($request->hasFile('featured_image')) {
             $newPath = ImageOptimizer::storeOptimized(
@@ -137,8 +148,10 @@ class PostController extends Controller
                 'uploads/insights',
                 1400,
                 84,
-                deferVariants: true
+                deferVariants: true,
+                errorKey: 'featured_image'
             );
+            $newImageRelPath = Str::after($newPath, '/storage/');
             $oldImageToDelete = $this->extractSafeUploadedPath($post->featured_image_path);
             $data['featured_image_path'] = $newPath;
         } elseif ($request->boolean('remove_featured_image')) {
@@ -148,14 +161,21 @@ class PostController extends Controller
 
         unset($data['featured_image'], $data['remove_featured_image']);
 
-        DB::transaction(function () use ($post, $data) {
-            $post->update($data);
-            AuditLog::record('post.updated', $post, [
-                'title' => $post->title,
-                'slug' => $post->slug,
-                'status' => $post->status,
-            ]);
-        });
+        try {
+            DB::transaction(function () use ($post, $data) {
+                $post->update($data);
+                AuditLog::record('post.updated', $post, [
+                    'title' => $post->title,
+                    'slug' => $post->slug,
+                    'status' => $post->status,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            if ($newImageRelPath) {
+                ImageOptimizer::deleteWithVariants($newImageRelPath);
+            }
+            throw $e;
+        }
 
         if ($oldImageToDelete) {
             ImageOptimizer::deleteWithVariants($oldImageToDelete);
@@ -260,9 +280,9 @@ class PostController extends Controller
                 Rule::unique('posts', 'slug')->ignore($ignoreId),
             ],
             'excerpt' => ['required', 'string', 'max:400'],
-            'content' => ['required', 'string', 'min:30'],
+            'content' => ['required', 'string', 'min:30', 'max:150000'],
             'category_id' => ['nullable', 'integer', 'exists:blog_categories,id'],
-            'author_id' => ['nullable', 'integer', 'exists:users,id'],
+            'author_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('is_active', true)],
             'author_title' => ['nullable', 'string', 'max:120'],
             'tags' => ['nullable'],
             'status' => ['required', Rule::in(Post::STATUSES)],
@@ -284,7 +304,7 @@ class PostController extends Controller
     private function resolveUniqueSlug(string $requestedSlug, string $title, ?int $ignoreId = null): string
     {
         $base = Str::slug($requestedSlug !== '' ? $requestedSlug : $title) ?: 'article';
-        $base = Str::limit($base, 165, '');
+        $base = rtrim(Str::limit($base, 165, ''), '-') ?: 'article';
         $taken = Post::withTrashed()
             ->where(function ($q) use ($base) {
                 $q->where('slug', $base)->orWhere('slug', 'like', $base.'-%');

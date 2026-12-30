@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Services\TelegramNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -87,6 +88,7 @@ class AuthController extends Controller
         $user->forceFill(['last_login_at' => now()])->save();
 
         AuditLog::record('auth.login', $user, ['email' => $user->email], $request->ip());
+        app(TelegramNotifier::class)->notifyAdminLogin($user, $request->ip(), (string) $request->userAgent());
 
         return redirect()->intended(route('admin.dashboard'));
     }

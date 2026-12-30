@@ -55,8 +55,15 @@ class ConsultationConfirmationClientMail extends Mailable implements ShouldBeUni
 
     public function envelope(): Envelope
     {
+        $template = $this->site['email_client_subject'] ?? 'Strategy Audit Brief Received ({{reference_code}}) — {{short_name}}';
+        $subject = strtr($template, [
+            '{{reference_code}}' => (string) $this->lead->reference_code,
+            '{{short_name}}' => (string) ($this->site['short_name'] ?? 'Nasir Digital Consultancy'),
+            '{{company_name}}' => (string) $this->lead->company_name,
+        ]);
+
         return new Envelope(
-            subject: "Strategy Audit Brief Received ({$this->lead->reference_code}) — Nasir Digital Consultancy",
+            subject: $subject,
         );
     }
 

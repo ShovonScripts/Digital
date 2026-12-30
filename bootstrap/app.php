@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AttachRequestContext;
 use App\Http\Middleware\CompressResponse;
+use App\Http\Middleware\EnforceSessionValidity;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
@@ -21,13 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
-
         $middleware->prepend(AttachRequestContext::class);
 
         $middleware->web(prepend: [
             CompressResponse::class,
         ], append: [
+            EnforceSessionValidity::class,
             HandleInertiaRequests::class,
             SecurityHeaders::class,
             TrackPublicAnalytics::class,

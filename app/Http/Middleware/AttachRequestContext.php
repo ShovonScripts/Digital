@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -15,6 +16,9 @@ class AttachRequestContext
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Generate a fresh per-request CSP nonce before views render.
+        Vite::useCspNonce(base64_encode(random_bytes(16)));
+
         $incomingId = trim((string) $request->headers->get('X-Request-Id', ''));
         $requestId = ($incomingId !== '' && preg_match(self::VALID_REQUEST_ID, $incomingId) === 1)
             ? $incomingId
@@ -22,10 +26,16 @@ class AttachRequestContext
 
         $request->attributes->set('request_id', $requestId);
 
+        $safePath = preg_replace(
+            '#(/reset-password/)[^/?&\s"\']+#i',
+            '$1[REDACTED]',
+            '/'.ltrim($request->path(), '/')
+        ) ?? '/'.ltrim($request->path(), '/');
+
         Context::add([
             'request_id' => $requestId,
             'method' => $request->method(),
-            'path' => Str::limit('/'.ltrim($request->path(), '/'), 120, ''),
+            'path' => Str::limit($safePath, 120, ''),
             'ip' => $request->ip(),
         ]);
 

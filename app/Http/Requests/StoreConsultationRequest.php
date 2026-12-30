@@ -71,7 +71,7 @@ class StoreConsultationRequest extends FormRequest
                         return;
                     }
                     $elapsedMs = (int) round(microtime(true) * 1000) - (int) $value;
-                    if ($elapsedMs < 2000 && $elapsedMs >= 0) {
+                    if ($elapsedMs < 2000) {
                         Log::warning('abuse.fast_submit_detected', [
                             'ip' => $this->ip(),
                             'elapsed_ms' => $elapsedMs,
@@ -85,6 +85,7 @@ class StoreConsultationRequest extends FormRequest
                 ? [
                     'required',
                     'string',
+                    'max:4096',
                     function (string $attribute, mixed $value, \Closure $fail): void {
                         $result = app(TurnstileVerifier::class)->verify((string) $value, $this->ip());
                         if (! $result['ok']) {
@@ -96,7 +97,7 @@ class StoreConsultationRequest extends FormRequest
                         }
                     },
                 ]
-                : ['nullable', 'string'],
+                : ['nullable', 'string', 'max:4096'],
         ];
     }
 

@@ -15,10 +15,19 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
     );
     const [uploading, setUploading] = useState(false);
     const [savingOrder, setSavingOrder] = useState(false);
+    const [errorMessage, setErrorMessage] = useState('');
+
+    const extractError = (errors) => {
+        if (!errors || typeof errors !== 'object') return 'Action failed. Please verify the selected files and try again.';
+        const firstKey = Object.keys(errors)[0];
+        return firstKey ? String(errors[firstKey]) : 'Action failed. Please verify the selected files and try again.';
+    };
 
     const handleUpload = (e) => {
         const files = Array.from(e.target.files || []);
+        e.target.value = '';
         if (!files.length) return;
+        setErrorMessage('');
         setUploading(true);
         router.post(
             `/admin/work/${caseStudy.id}/images`,
@@ -27,6 +36,7 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
                 forceFormData: true,
                 preserveScroll: true,
                 onSuccess: () => onClose(),
+                onError: (errs) => setErrorMessage(extractError(errs)),
                 onFinish: () => setUploading(false),
             }
         );
@@ -41,12 +51,13 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
         setItems(copy.map((item, idx) => ({ ...item, sort_order: idx + 1 })));
     };
 
-    const updateAlt = (index, value) => {
-        setItems((prev) => prev.map((it, idx) => (idx === index ? { ...it, alt_text: value } : it)));
+    const updateField = (index, key, value) => {
+        setItems((prev) => prev.map((it, idx) => (idx === index ? { ...it, [key]: value } : it)));
     };
 
     const saveOrder = () => {
         if (!items.length) return;
+        setErrorMessage('');
         setSavingOrder(true);
         router.patch(
             `/admin/work/${caseStudy.id}/images/reorder`,
@@ -54,6 +65,7 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
             {
                 preserveScroll: true,
                 onSuccess: () => onClose(),
+                onError: (errs) => setErrorMessage(extractError(errs)),
                 onFinish: () => setSavingOrder(false),
             }
         );
@@ -61,9 +73,11 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
 
     const deleteImage = (img) => {
         if (!window.confirm('Remove this gallery image permanently?')) return;
+        setErrorMessage('');
         router.delete(`/admin/work/${caseStudy.id}/images/${img.id}`, {
             preserveScroll: true,
             onSuccess: () => setItems((prev) => prev.filter((it) => it.id !== img.id)),
+            onError: (errs) => setErrorMessage(extractError(errs)),
         });
     };
 
@@ -93,6 +107,12 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
                         <X className="w-5 h-5" />
                     </button>
                 </div>
+
+                {errorMessage && (
+                    <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-4 py-3 text-[13px] font-medium">
+                        {errorMessage}
+                    </div>
+                )}
 
                 <div className="bg-[#F7F8F6] border border-dashed border-[#12352C]/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
@@ -130,16 +150,31 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
                                     pictureClassName="shrink-0"
                                     className="w-24 h-16 object-cover border border-[#E3E6E2] shrink-0"
                                 />
-                                <div className="flex-1 space-y-1">
-                                    <label className="text-[11px] font-semibold uppercase text-[#47505B]">
-                                        Alt Text (Order #{idx + 1})
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={img.alt_text}
-                                        onChange={(e) => updateAlt(idx, e.target.value)}
-                                        className="w-full h-9 px-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
-                                    />
+                                <div className="flex-1 space-y-2">
+                                    <div className="space-y-1">
+                                        <label className="text-[11px] font-semibold uppercase text-[#47505B]">
+                                            Alt Text (Order #{idx + 1})
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={img.alt_text}
+                                            onChange={(e) => updateField(idx, 'alt_text', e.target.value)}
+                                            className="w-full h-9 px-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-[11px] font-semibold uppercase text-[#47505B]">
+                                            Caption (optional)
+                                        </label>
+                                        <input
+                                            type="text"
+                                            maxLength={255}
+                                            value={img.caption}
+                                            placeholder="Short caption displayed beneath this frame..."
+                                            onChange={(e) => updateField(idx, 'caption', e.target.value)}
+                                            className="w-full h-9 px-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
+                                        />
+                                    </div>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                     <button
@@ -187,7 +222,7 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
                                 className="ndc-press inline-flex items-center gap-1.5 bg-[#12352C] text-[#F7F8F6] px-5 py-2 rounded-[2px] text-[13px] font-semibold cursor-pointer"
                             >
                                 <Save className="w-3.5 h-3.5" />
-                                {savingOrder ? 'Saving...' : 'Save Order & Alt Text'}
+                                {savingOrder ? 'Saving...' : 'Save Order & Metadata'}
                             </button>
                         </div>
                     </div>

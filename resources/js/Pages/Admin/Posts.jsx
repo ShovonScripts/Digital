@@ -35,7 +35,8 @@ function toDatetimeLocal(isoString) {
     const d = new Date(isoString);
     if (Number.isNaN(d.getTime())) return '';
     const pad = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    // Match server UTC interpretation so editing never shifts timestamps by local timezone offset.
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
 function estimateReadingMinutes(text) {
@@ -455,7 +456,7 @@ export default function Posts({
 
                         <div>
                             <label className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-[#47505B] mb-1.5">
-                                {form.data.status === 'scheduled' ? 'Schedule Date & Time *' : 'Publish Date (optional)'}
+                                {form.data.status === 'scheduled' ? 'Schedule Date & Time (UTC) *' : 'Publish Date (UTC, optional)'}
                             </label>
                             <input
                                 type="datetime-local"

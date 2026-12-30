@@ -17,6 +17,10 @@ class ImageOptimizer
      */
     public const RESPONSIVE_WIDTHS = [480, 800];
 
+    private const MAX_SOURCE_DIMENSION = 8000;
+
+    private const MAX_SOURCE_PIXELS = 25_000_000;
+
     /**
      * Strictly decode via GD, resize (max $maxWidth wide), re-encode to WebP
      * (stripping EXIF/GPS metadata), and store on the public disk.
@@ -28,27 +32,50 @@ class ImageOptimizer
         string $directory = 'uploads/work',
         int $maxWidth = 1600,
         int $quality = 80,
-        bool $deferVariants = false
+        bool $deferVariants = false,
+        string $errorKey = 'thumbnail'
     ): string {
         if (! function_exists('imagecreatefromstring') || ! function_exists('imagewebp')) {
             throw ValidationException::withMessages([
-                'thumbnail' => 'Server image processing (GD WebP) is unavailable.',
+                $errorKey => 'Server image processing (GD WebP) is unavailable.',
             ]);
         }
 
         $raw = @file_get_contents($file->getRealPath());
         if ($raw === false || $raw === '') {
             throw ValidationException::withMessages([
-                'thumbnail' => 'The uploaded image could not be read.',
+                $errorKey => 'The uploaded image could not be read.',
+            ]);
+        }
+
+        // Guard against decompression bombs before decoding full pixel buffers in GD.
+        $meta = @getimagesizefromstring($raw);
+        if (! is_array($meta) || empty($meta[0]) || empty($meta[1])) {
+            throw ValidationException::withMessages([
+                $errorKey => 'The uploaded file is not a valid readable JPEG, PNG, or WebP image.',
+            ]);
+        }
+
+        $probeWidth = (int) $meta[0];
+        $probeHeight = (int) $meta[1];
+        if (
+            $probeWidth > self::MAX_SOURCE_DIMENSION
+            || $probeHeight > self::MAX_SOURCE_DIMENSION
+            || ($probeWidth * $probeHeight) > self::MAX_SOURCE_PIXELS
+        ) {
+            throw ValidationException::withMessages([
+                $errorKey => 'The uploaded image dimensions are too large. Please resize below 8000px (25 MP).',
             ]);
         }
 
         $source = @imagecreatefromstring($raw);
         if (! $source) {
             throw ValidationException::withMessages([
-                'thumbnail' => 'The uploaded file is not a valid readable JPEG, PNG, or WebP image.',
+                $errorKey => 'The uploaded file is not a valid readable JPEG, PNG, or WebP image.',
             ]);
         }
+
+        $source = self::applyJpegExifOrientation($source, $file->getRealPath(), $meta[2] ?? null);
 
         $origWidth = imagesx($source);
         $origHeight = imagesy($source);
@@ -56,7 +83,7 @@ class ImageOptimizer
         if ($origWidth <= 0 || $origHeight <= 0) {
             imagedestroy($source);
             throw ValidationException::withMessages([
-                'thumbnail' => 'The uploaded image has invalid dimensions.',
+                $errorKey => 'The uploaded image has invalid dimensions.',
             ]);
         }
 
@@ -68,7 +95,7 @@ class ImageOptimizer
         if (! $webpBytes) {
             imagedestroy($primaryImage);
             throw ValidationException::withMessages([
-                'thumbnail' => 'The uploaded image could not be safely re-encoded.',
+                $errorKey => 'The uploaded image could not be safely re-encoded.',
             ]);
         }
 
@@ -77,15 +104,49 @@ class ImageOptimizer
         $disk = Storage::disk('public');
         $disk->put($primaryFilename, $webpBytes);
 
-        if ($deferVariants) {
+        $needsVariants = $primaryWidth > min(self::RESPONSIVE_WIDTHS);
+
+        if ($deferVariants && $needsVariants) {
             imagedestroy($primaryImage);
             GenerateResponsiveImageVariantsJob::dispatch($primaryFilename, $quality);
         } else {
-            self::writeVariantFiles($disk, $basePath, $primaryImage, $primaryWidth, $primaryHeight, $quality);
+            if ($needsVariants) {
+                self::writeVariantFiles($disk, $basePath, $primaryImage, $primaryWidth, $primaryHeight, $quality);
+            }
             imagedestroy($primaryImage);
         }
 
         return '/storage/'.$primaryFilename;
+    }
+
+    private static function applyJpegExifOrientation(\GdImage $image, string|false $realPath, ?int $imageType): \GdImage
+    {
+        if ($imageType !== IMAGETYPE_JPEG || ! $realPath || ! function_exists('exif_read_data')) {
+            return $image;
+        }
+
+        $exif = @exif_read_data($realPath);
+        $orientation = (int) ($exif['Orientation'] ?? 1);
+
+        $degrees = match ($orientation) {
+            3 => 180,
+            6 => -90,
+            8 => 90,
+            default => 0,
+        };
+
+        if ($degrees === 0) {
+            return $image;
+        }
+
+        $rotated = @imagerotate($image, $degrees, 0);
+        if ($rotated instanceof \GdImage) {
+            imagedestroy($image);
+
+            return $rotated;
+        }
+
+        return $image;
     }
 
     /**
@@ -182,15 +243,47 @@ class ImageOptimizer
     }
 
     /**
+     * Return existing responsive WebP sibling widths for a stored public URL (e.g. [480, 800]).
+     *
+     * @return list<int>
+     */
+    public static function existingVariantWidths(?string $publicUrl): array
+    {
+        if (! is_string($publicUrl) || ! preg_match('#^/storage/(uploads/.+)\.webp$#i', $publicUrl, $matches)) {
+            return [];
+        }
+
+        $basePath = $matches[1];
+        if (str_contains($basePath, '..')) {
+            return [];
+        }
+
+        $disk = Storage::disk('public');
+        $found = [];
+        foreach (self::RESPONSIVE_WIDTHS as $width) {
+            if ($disk->exists("{$basePath}-{$width}w.webp")) {
+                $found[] = $width;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Remove a stored primary WebP image and any generated responsive sibling files.
      */
     public static function deleteWithVariants(string $relativePath): void
     {
-        $disk = Storage::disk('public');
-        $candidates = [$relativePath];
+        $normalized = ltrim(str_replace('\\', '/', $relativePath), '/');
+        if ($normalized === '' || str_contains($normalized, '..')) {
+            return;
+        }
 
-        if (str_ends_with($relativePath, '.webp')) {
-            $base = substr($relativePath, 0, -5);
+        $disk = Storage::disk('public');
+        $candidates = [$normalized];
+
+        if (str_ends_with($normalized, '.webp')) {
+            $base = substr($normalized, 0, -5);
             foreach (self::RESPONSIVE_WIDTHS as $width) {
                 $candidates[] = "{$base}-{$width}w.webp";
             }

@@ -6,17 +6,27 @@
 </head>
 <body style="margin:0;padding:24px;background-color:#F7F8F6;font-family:Arial,Helvetica,sans-serif;color:#0E1116;">
     <table width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#FFFFFF;border:1px solid #E3E6E2;">
+        @php
+            $clientHeading = trim((string) ($site['email_client_heading'] ?? '')) ?: 'Your Strategy Audit brief is confirmed.';
+            $introTemplate = trim((string) ($site['email_client_intro'] ?? '')) ?: 'Thank you for submitting a diagnostic inquiry for {{company_name}}. A senior consultant will review your stated priorities and respond within one business day ({{business_hours}}).';
+            $introText = strtr($introTemplate, [
+                '{{company_name}}' => (string) $lead->company_name,
+                '{{business_hours}}' => (string) ($site['business_hours'] ?? 'Monday – Saturday, 9:00 AM – 8:00 PM GMT'),
+                '{{reference_code}}' => (string) $lead->reference_code,
+                '{{short_name}}' => (string) ($site['short_name'] ?? 'Nasir Digital Consultancy'),
+            ]);
+        @endphp
         <tr>
             <td style="background:#0E1116;padding:28px 32px;color:#F7F8F6;">
-                <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C6923A;">Nasir Digital Consultancy Limited</p>
-                <h1 style="margin:8px 0 0;font-size:24px;font-weight:500;">Your Strategy Audit brief is confirmed.</h1>
+                <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C6923A;">{{ $site['company_name'] ?? 'Nasir Digital Consultancy Limited' }}</p>
+                <h1 style="margin:8px 0 0;font-size:24px;font-weight:500;">{{ $clientHeading }}</h1>
             </td>
         </tr>
         <tr>
             <td style="padding:28px 32px;font-size:15px;line-height:1.65;color:#47505B;">
                 <p style="margin:0 0 16px;color:#0E1116;">Dear {{ $lead->full_name }},</p>
                 <p style="margin:0 0 18px;">
-                    Thank you for submitting a diagnostic inquiry for <strong>{{ $lead->company_name }}</strong>. A senior consultant will review your stated priorities and respond within one business day ({{ $site['business_hours'] ?? 'Monday – Saturday, 9:00 AM – 8:00 PM GMT' }}).
+                    {{ $introText }}
                 </p>
 
                 <div style="background:#F7F8F6;border:1px solid #E3E6E2;border-left:3px solid #12352C;padding:16px 20px;margin:20px 0;">

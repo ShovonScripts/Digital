@@ -17,8 +17,8 @@ class LeadController extends Controller
 {
     public function index(Request $request): Response
     {
-        $status = (string) $request->query('status', 'all');
-        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
+        $status = $this->queryStringParam($request, 'status', 'all');
+        $search = mb_substr(trim($this->queryStringParam($request, 'search')), 0, 120);
         $showTrashed = $request->boolean('trashed');
 
         $query = $showTrashed
@@ -30,12 +30,12 @@ class LeadController extends Controller
         }
 
         if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
+            $escaped = $this->escapeLike($search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('full_name', 'like', "%{$escaped}%")
-                    ->orWhere('company_name', 'like', "%{$escaped}%")
-                    ->orWhere('email', 'like', "%{$escaped}%")
-                    ->orWhere('reference_code', 'like', "%{$escaped}%");
+                $q->whereRaw("full_name LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("company_name LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("email LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("reference_code LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
             });
         }
 
@@ -130,14 +130,25 @@ class LeadController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        $status = (string) $request->query('status', 'all');
-        $query = ConsultationRequest::query()->latest();
+        $status = $this->queryStringParam($request, 'status', 'all');
+        $search = mb_substr(trim($this->queryStringParam($request, 'search')), 0, 120);
+        $query = ConsultationRequest::query()->with('convertedClient:id,client_code')->latest();
 
         if ($status !== 'all' && array_key_exists($status, ConsultationRequest::STATUSES)) {
             $query->where('status', $status);
         }
 
-        AuditLog::record('lead.exported', null, ['status_filter' => $status]);
+        if ($search !== '') {
+            $escaped = $this->escapeLike($search);
+            $query->where(function ($q) use ($escaped) {
+                $q->whereRaw("full_name LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("company_name LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("email LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("reference_code LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
+            });
+        }
+
+        AuditLog::record('lead.exported', null, ['status_filter' => $status, 'has_search' => $search !== '']);
 
         $filename = 'ndc-audit-leads-'.now()->format('Y-m-d').'.csv';
 
@@ -159,6 +170,9 @@ class LeadController extends Controller
                 'Preferred Channel',
                 'Brief',
                 'Consultant Notes',
+                'Lead Source',
+                'Landing Path',
+                'Converted Client Code',
             ]);
 
             $sanitize = static function (?string $value): string {
@@ -188,6 +202,9 @@ class LeadController extends Controller
                         $sanitize($lead->preferred_channel),
                         $sanitize($lead->brief),
                         $sanitize($lead->consultant_notes),
+                        $sanitize($lead->lead_source),
+                        $sanitize($lead->landing_path),
+                        $sanitize($lead->convertedClient?->client_code),
                     ]);
                 }
             });

@@ -112,7 +112,9 @@ class Post extends Model
     {
         $plain = preg_replace('/```[\s\S]*?```/', ' ', $markdown) ?? $markdown;
         $plain = preg_replace('/[#*_`>\[\]()!\-]+/', ' ', $plain) ?? $plain;
-        $words = str_word_count(strip_tags($plain));
+        $text = strip_tags($plain);
+        $count = preg_match_all('/[\p{L}\p{M}\p{N}]+/u', $text);
+        $words = $count === false ? str_word_count($text) : $count;
 
         return max(1, (int) ceil($words / 220));
     }

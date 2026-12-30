@@ -44,22 +44,31 @@ class TestimonialController extends Controller
 
         $data = $this->validateTestimonial($request);
 
+        $newAvatarRelPath = null;
         if ($request->hasFile('avatar')) {
-            $data['avatar_path'] = ImageOptimizer::storeOptimized($request->file('avatar'), 'uploads/testimonials', 480, 84, deferVariants: true);
+            $data['avatar_path'] = ImageOptimizer::storeOptimized($request->file('avatar'), 'uploads/testimonials', 480, 84, deferVariants: false, errorKey: 'avatar');
+            $newAvatarRelPath = Str::after($data['avatar_path'], '/storage/');
         }
 
         unset($data['avatar']);
 
-        $created = DB::transaction(function () use ($data) {
-            $model = Testimonial::create($data);
-            AuditLog::record('testimonial.created', $model, [
-                'client_name' => $model->client_name,
-                'status' => $model->status,
-                'is_verified' => $model->is_verified,
-            ]);
+        try {
+            $created = DB::transaction(function () use ($data) {
+                $model = Testimonial::create($data);
+                AuditLog::record('testimonial.created', $model, [
+                    'client_name' => $model->client_name,
+                    'status' => $model->status,
+                    'is_verified' => $model->is_verified,
+                ]);
 
-            return $model;
-        });
+                return $model;
+            });
+        } catch (\Throwable $e) {
+            if ($newAvatarRelPath) {
+                ImageOptimizer::deleteWithVariants($newAvatarRelPath);
+            }
+            throw $e;
+        }
 
         return back()->with('success', "Testimonial from {$created->client_name} saved.");
     }
@@ -70,9 +79,11 @@ class TestimonialController extends Controller
 
         $data = $this->validateTestimonial($request);
         $oldAvatar = null;
+        $newAvatarRelPath = null;
 
         if ($request->hasFile('avatar')) {
-            $newPath = ImageOptimizer::storeOptimized($request->file('avatar'), 'uploads/testimonials', 480, 84, deferVariants: true);
+            $newPath = ImageOptimizer::storeOptimized($request->file('avatar'), 'uploads/testimonials', 480, 84, deferVariants: false, errorKey: 'avatar');
+            $newAvatarRelPath = Str::after($newPath, '/storage/');
             if ($testimonial->avatar_path && preg_match('#^/storage/uploads/testimonials/[A-Za-z0-9_-]+\.webp$#', $testimonial->avatar_path)) {
                 $oldAvatar = Str::after($testimonial->avatar_path, '/storage/');
             }
@@ -81,14 +92,21 @@ class TestimonialController extends Controller
 
         unset($data['avatar']);
 
-        DB::transaction(function () use ($testimonial, $data) {
-            $testimonial->update($data);
-            AuditLog::record('testimonial.updated', $testimonial, [
-                'client_name' => $testimonial->client_name,
-                'status' => $testimonial->status,
-                'is_verified' => $testimonial->is_verified,
-            ]);
-        });
+        try {
+            DB::transaction(function () use ($testimonial, $data) {
+                $testimonial->update($data);
+                AuditLog::record('testimonial.updated', $testimonial, [
+                    'client_name' => $testimonial->client_name,
+                    'status' => $testimonial->status,
+                    'is_verified' => $testimonial->is_verified,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            if ($newAvatarRelPath) {
+                ImageOptimizer::deleteWithVariants($newAvatarRelPath);
+            }
+            throw $e;
+        }
 
         if ($oldAvatar) {
             ImageOptimizer::deleteWithVariants($oldAvatar);

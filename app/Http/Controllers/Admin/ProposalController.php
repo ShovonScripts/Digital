@@ -8,7 +8,9 @@ use App\Models\Client;
 use App\Models\Proposal;
 use App\Models\ProposalItem;
 use App\Models\SiteSetting;
+use App\Models\User;
 use App\Support\Money;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -25,9 +27,9 @@ class ProposalController extends Controller
     {
         Gate::authorize('viewAny', Proposal::class);
 
-        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
-        $status = (string) $request->query('status', 'all');
-        $clientId = $request->query('client_id');
+        $search = mb_substr(trim($this->queryStringParam($request, 'search')), 0, 120);
+        $status = $this->queryStringParam($request, 'status', 'all');
+        $clientId = $this->queryStringParam($request, 'client_id');
 
         $query = Proposal::query()
             ->select([
@@ -48,25 +50,39 @@ class ProposalController extends Controller
             ->with(['client:id,client_code,company_name,currency', 'creator:id,name'])
             ->latest('id');
 
-        if ($status !== 'all' && array_key_exists($status, Proposal::STATUSES)) {
+        $today = now()->toDateString();
+
+        if ($status === Proposal::STATUS_EXPIRED) {
+            $query->where(function ($q) use ($today) {
+                $q->where('status', Proposal::STATUS_EXPIRED)
+                    ->orWhere(function ($oq) use ($today) {
+                        $oq->whereIn('status', [Proposal::STATUS_SENT, Proposal::STATUS_VIEWED])
+                            ->whereNotNull('valid_until')
+                            ->where('valid_until', '<', $today);
+                    });
+            });
+        } elseif ($status !== 'all' && array_key_exists($status, Proposal::STATUSES)) {
             $query->where('status', $status);
         }
 
-        if ($clientId) {
+        if ($clientId !== '' && ctype_digit($clientId)) {
             $query->where('client_id', (int) $clientId);
         }
 
         if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
+            $escaped = $this->escapeLike($search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('proposal_number', 'like', "%{$escaped}%")
-                    ->orWhere('title', 'like', "%{$escaped}%")
-                    ->orWhereHas('client', fn ($cq) => $cq->where('company_name', 'like', "%{$escaped}%"));
+                $q->whereRaw("proposal_number LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("title LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereHas('client', fn ($cq) => $cq->whereRaw("company_name LIKE ? ESCAPE '!'", ["%{$escaped}%"]));
             });
         }
 
         $statsRow = Proposal::query()
-            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as draft_count, SUM(CASE WHEN status IN ('sent', 'viewed') THEN 1 ELSE 0 END) as open_count, SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) as accepted_count")
+            ->selectRaw(
+                "COUNT(*) as total, SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as draft_count, SUM(CASE WHEN status IN ('sent', 'viewed') AND (valid_until IS NULL OR valid_until >= ?) THEN 1 ELSE 0 END) as open_count, SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) as accepted_count, SUM(CASE WHEN status = 'expired' OR (status IN ('sent', 'viewed') AND valid_until IS NOT NULL AND valid_until < ?) THEN 1 ELSE 0 END) as expired_count",
+                [$today, $today]
+            )
             ->first();
 
         return Inertia::render('Admin/Proposals', [
@@ -84,6 +100,7 @@ class ProposalController extends Controller
                 'draft' => (int) ($statsRow->draft_count ?? 0),
                 'open' => (int) ($statsRow->open_count ?? 0),
                 'accepted' => (int) ($statsRow->accepted_count ?? 0),
+                'expired' => (int) ($statsRow->expired_count ?? 0),
             ],
             'canCreate' => $request->user()->can('create', Proposal::class),
         ])->withViewData([
@@ -103,7 +120,7 @@ class ProposalController extends Controller
             (float) ($validated['tax_rate'] ?? 0)
         );
 
-        $proposal = DB::transaction(function () use ($validated, $client, $calc, $request): Proposal {
+        $proposal = $this->runWithProposalNumberRetry(function () use ($validated, $client, $calc, $request): Proposal {
             $created = Proposal::create([
                 'proposal_number' => Proposal::generateProposalNumber(),
                 'version' => 1,
@@ -162,6 +179,12 @@ class ProposalController extends Controller
 
     public function update(Request $request, Proposal $proposal): RedirectResponse
     {
+        // Enforce role authorization before immutability validation so read-only roles always get 403.
+        abort_unless(
+            $request->user()->is_active && $request->user()->hasRole(User::ROLE_SUPER_ADMIN, User::ROLE_CONSULTANT),
+            403
+        );
+
         if (! $proposal->isEditable()) {
             throw ValidationException::withMessages([
                 'status' => 'Sent or finalized proposals are immutable. Clone a new version to make revisions.',
@@ -206,6 +229,11 @@ class ProposalController extends Controller
 
     public function send(Request $request, Proposal $proposal): RedirectResponse
     {
+        abort_unless(
+            $request->user()->is_active && $request->user()->hasRole(User::ROLE_SUPER_ADMIN, User::ROLE_CONSULTANT),
+            403
+        );
+
         if (! $proposal->isEditable()) {
             throw ValidationException::withMessages([
                 'status' => 'Only draft proposals can be sent to a client.',
@@ -242,7 +270,7 @@ class ProposalController extends Controller
 
         $proposal->load('items');
 
-        $cloned = DB::transaction(function () use ($proposal, $request): Proposal {
+        $cloned = $this->runWithProposalNumberRetry(function () use ($proposal, $request): Proposal {
             $rootId = $proposal->parent_proposal_id ?: $proposal->id;
             $nextVersion = (int) Proposal::withTrashed()
                 ->where(function ($q) use ($rootId) {
@@ -349,10 +377,27 @@ class ProposalController extends Controller
         ProposalItem::insert($rows);
     }
 
+    private function runWithProposalNumberRetry(callable $callback): Proposal
+    {
+        $attempts = 0;
+        while (true) {
+            try {
+                return DB::transaction($callback);
+            } catch (QueryException $e) {
+                $attempts++;
+                $isUnique = str_contains($e->getMessage(), 'UNIQUE')
+                    || in_array((string) $e->getCode(), ['23000', '23505'], true);
+                if ($attempts >= 3 || ! $isUnique) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
     private function validateProposal(Request $request, bool $isUpdate = false): array
     {
         return $request->validate([
-            ...(! $isUpdate ? ['client_id' => ['required', 'integer', 'exists:clients,id']] : []),
+            ...(! $isUpdate ? ['client_id' => ['required', 'integer', Rule::exists('clients', 'id')->whereNull('deleted_at')]] : []),
             'title' => ['required', 'string', 'max:200'],
             'executive_summary' => ['nullable', 'string', 'max:2000'],
             'scope_markdown' => ['nullable', 'string', 'max:20000'],

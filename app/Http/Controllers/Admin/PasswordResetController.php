@@ -77,7 +77,7 @@ class PasswordResetController extends Controller
     {
         return Inertia::render('Admin/ResetPassword', [
             'token' => $token,
-            'email' => (string) $request->query('email', ''),
+            'email' => $this->queryStringParam($request, 'email'),
         ])->withViewData([
             'seo' => [
                 'title' => 'Set New Password | NDC Admin',

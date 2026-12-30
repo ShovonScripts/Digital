@@ -4,10 +4,14 @@ namespace Database\Seeders;
 
 use App\Models\BlogCategory;
 use App\Models\CaseStudy;
+use App\Models\EngagementModel;
 use App\Models\Faq;
+use App\Models\LegalPage;
+use App\Models\ProcessStage;
 use App\Models\Service;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Models\WorkCategory;
 use App\Services\PublicContentCache;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -19,11 +23,24 @@ class DatabaseSeeder extends Seeder
         $admin = User::where('email', 'admin@ndc-agency.co.uk')->first();
 
         if (! $admin) {
+            $configuredPassword = config('auth.seed_admin_password');
+            $seedPassword = is_string($configuredPassword) ? trim($configuredPassword) : '';
+
+            if (app()->isProduction()) {
+                if ($seedPassword === '' || strlen($seedPassword) < 12 || $seedPassword === 'NdcExecutive!2026') {
+                    throw new \RuntimeException(
+                        'NDC_ADMIN_PASSWORD must be set to a unique password (12+ characters) before seeding in production.'
+                    );
+                }
+            } elseif ($seedPassword === '') {
+                $seedPassword = 'NdcExecutive!2026';
+            }
+
             $admin = new User;
             $admin->forceFill([
                 'name' => 'NDC Executive Admin',
                 'email' => 'admin@ndc-agency.co.uk',
-                'password' => Hash::make((string) env('NDC_ADMIN_PASSWORD', 'NdcExecutive!2026')),
+                'password' => Hash::make($seedPassword),
                 'role' => User::ROLE_SUPER_ADMIN,
                 'is_active' => true,
                 'email_verified_at' => now(),
@@ -54,13 +71,14 @@ class DatabaseSeeder extends Seeder
             'updated_at' => $now,
         ], $settings);
 
-        SiteSetting::upsert($settingRows, ['key'], ['value', 'group', 'updated_at']);
+        SiteSetting::insertOrIgnore($settingRows);
 
         $services = [
             [
                 'slug' => 'strategic-consultancy',
                 'pillar_number' => '01',
                 'title' => 'Strategic Business Consultancy',
+                'short_label' => 'Consultancy',
                 'tagline' => 'Diagnose the bottleneck before investing a single pound in execution.',
                 'summary' => 'Senior advisory covering business model diagnosis, digital infrastructure audits, operational bottlenecks, and sequenced 90-day growth roadmaps.',
                 'description' => 'Most businesses do not suffer from a lack of vendors; they suffer from disconnected decisions. Our consultants sit with leadership first to listen deeply, audit commercial performance, inspect customer journeys, and map what actually prevents revenue or operational scale. Every downstream video, brand asset, software build, and marketing campaign is governed by that written strategy.',
@@ -85,6 +103,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'video-production',
                 'pillar_number' => '02',
                 'title' => 'Video Production & Post-Production',
+                'short_label' => 'Video Suite',
                 'tagline' => 'Cinema-grade commercial editing built to retain attention and convert.',
                 'summary' => 'Dedicated senior editors producing executive brand films, product explainers, paid-ad video creatives, and multi-platform retention reels.',
                 'description' => 'Modern buying committees judge authority within the first four seconds of video. Our in-house editing and post-production suite transforms raw footage, founder interviews, and product captures into structured commercial narratives — calibrated with color grading, motion typography, sound design, and platform-native aspect ratios ready for websites, sales decks, and paid social.',
@@ -109,6 +128,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'graphic-design-brand',
                 'pillar_number' => '03',
                 'title' => 'Graphic Design & Brand Systems',
+                'short_label' => 'Brand Design',
                 'tagline' => 'Visual identity engineered to signal enterprise credibility at a glance.',
                 'summary' => 'Comprehensive brand identities, design systems, investor pitch decks, campaign creative packs, and print-ready corporate collateral.',
                 'description' => 'Visual inconsistency quietly erodes trust — especially when a business raises prices or enters competitive UK and international markets. Our masterclass designers craft cohesive, typographically disciplined visual systems that unify your website, social channels, advertising creative, sales proposals, and packaging under one unmistakable standard.',
@@ -133,6 +153,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'web-app-engineering',
                 'pillar_number' => '04',
                 'title' => 'Web & Mobile App Engineering',
+                'short_label' => 'Web & Apps',
                 'tagline' => 'Fast, maintainable digital platforms engineered for commercial scale.',
                 'summary' => 'Custom websites, full-stack web applications, e-commerce platforms, client portals, and mobile apps built with React, Next.js, Vue, and Laravel.',
                 'description' => 'A website or application should never be a fragile brochure. Our engineering team architects responsive, SEO-ready, conversion-focused platforms and operational software tailored to your exact workflows — from corporate flagship websites and custom admin dashboards to booking engines, SaaS MVPs, and cross-platform mobile applications.',
@@ -157,6 +178,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'digital-marketing',
                 'pillar_number' => '05',
                 'title' => 'Full-Funnel Digital Marketing',
+                'short_label' => 'Marketing',
                 'tagline' => 'Measurable acquisition systems anchored to real pipeline revenue.',
                 'summary' => 'Integrated paid media, search optimization, landing-page conversion testing, lead-nurturing automation, and executive attribution reporting.',
                 'description' => 'Creative excellence and clean software achieve their full commercial return when paired with disciplined distribution. Our marketing specialists work side by side with our editors, designers, and developers — rapidly testing creative variations, optimizing landing experiences, and reporting on qualified pipeline rather than vanity impressions.',
@@ -180,7 +202,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($services as $service) {
-            Service::updateOrCreate(['slug' => $service['slug']], $service);
+            Service::firstOrCreate(['slug' => $service['slug']], $service);
         }
 
         $caseStudies = [
@@ -313,7 +335,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($caseStudies as $caseStudy) {
-            CaseStudy::updateOrCreate(['slug' => $caseStudy['slug']], $caseStudy);
+            CaseStudy::withTrashed()->firstOrCreate(['slug' => $caseStudy['slug']], $caseStudy);
         }
 
         $faqs = [
@@ -376,7 +398,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($faqs as $faq) {
-            Faq::updateOrCreate(['question' => $faq['question']], $faq);
+            Faq::firstOrCreate(['question' => $faq['question']], $faq);
         }
 
         $blogCategories = [
@@ -388,7 +410,176 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($blogCategories as $category) {
-            BlogCategory::updateOrCreate(['slug' => $category['slug']], $category);
+            BlogCategory::firstOrCreate(['slug' => $category['slug']], $category);
+        }
+
+        $workCategories = [
+            ['slug' => 'consultancy', 'name' => 'Strategic Consultancy', 'short_label' => 'Consultancy', 'description' => 'Commercial diagnostics, positioning, and 90-day roadmaps.', 'sort_order' => 1],
+            ['slug' => 'video', 'name' => 'Video Production', 'short_label' => 'Video', 'description' => 'Brand films, showreels, and high-retention ad edits.', 'sort_order' => 2],
+            ['slug' => 'graphics', 'name' => 'Brand & Design', 'short_label' => 'Brand Design', 'description' => 'Visual identities, design systems, and pitch collateral.', 'sort_order' => 3],
+            ['slug' => 'development', 'name' => 'Web & App Engineering', 'short_label' => 'Engineering', 'description' => 'Custom websites, portals, e-commerce, and mobile apps.', 'sort_order' => 4],
+            ['slug' => 'marketing', 'name' => 'Digital Marketing', 'short_label' => 'Marketing', 'description' => 'Paid acquisition, technical SEO, CRO, and attribution.', 'sort_order' => 5],
+        ];
+
+        foreach ($workCategories as $workCategory) {
+            WorkCategory::firstOrCreate(['slug' => $workCategory['slug']], $workCategory);
+        }
+
+        $legalPages = [
+            [
+                'slug' => 'privacy',
+                'title' => 'Privacy Policy',
+                'body_markdown' => "{{company_name}} respects your privacy and handles all business inquiry data in accordance with UK GDPR and the Data Protection Act 2018.\n\n## 1. Data We Collect\n\nWhen you submit a Strategy Audit brief, we collect your name, work email, company name, optional website and phone number, selected disciplines, indicative investment range, timeline, and project brief solely to evaluate and respond to your inquiry.\n\n## 2. Confidentiality & Storage\n\nWe never sell, rent, or distribute inquiry data to third-party brokers. Records are stored securely and restricted strictly to authorized NDC consultants. You may request access to or deletion of your submission at any time by emailing [{{contact_email}}](mailto:{{contact_email}}).",
+            ],
+            [
+                'slug' => 'terms',
+                'title' => 'Terms of Service',
+                'body_markdown' => "These Terms govern access to the website and advisory engagements contracted with {{company_name}} ({{office_address}}).\n\n## 1. Proposals & Statements of Work\n\nInformation published on this website describes our capabilities and representative blueprints. Every commercial engagement is formalized through a dedicated written Statement of Work (SOW) specifying scope, milestones, pricing, and delivery timelines.\n\n## 2. Intellectual Property Ownership\n\nUpon full and final settlement of invoices for an agreed milestone, all custom deliverables — including application source code, approved brand designs, and final video masters — transfer to the client entity in accordance with the signed SOW.",
+            ],
+            [
+                'slug' => 'sla',
+                'title' => 'Service Level Agreement (SLA)',
+                'body_markdown' => "Our Service Level Agreement reflects our operational commitment to responsive executive communication and structured multi-team delivery.\n\n## 1. Operating Hours & Response Targets\n\nStandard operating hours are {{business_hours}}. New Strategy Audit briefs receive a consultant response within 1 business day. Active retainer clients receive prioritized status updates and scheduled weekly reviews.\n\n## 2. Revision & Quality Standards\n\nAll creative, video, and software deliverables pass internal quality review prior to client staging delivery. Revision windows and acceptance criteria are explicitly defined within each project Statement of Work.",
+            ],
+        ];
+
+        foreach ($legalPages as $legalPage) {
+            LegalPage::firstOrCreate(['slug' => $legalPage['slug']], $legalPage);
+        }
+
+        $processStages = [
+            [
+                'step_number' => '01',
+                'title' => 'Discovery & Commercial Audit',
+                'duration_label' => 'Days 1–7',
+                'window_label' => 'Week 1',
+                'home_summary' => 'We audit your commercial model, conversion funnel, creative authority, and tech stack to isolate the real bottleneck before execution begins.',
+                'process_summary' => 'We listen to leadership before recommending a single deliverable. Every assumption is tested against revenue reality, customer friction, and existing analytics.',
+                'outputs' => [
+                    'Stakeholder & leadership diagnostic interview',
+                    'Website, brand, video & ad-account audit',
+                    'Competitor positioning & offer gap review',
+                    'Technical architecture & hosting cost assessment',
+                ],
+                'sort_order' => 1,
+                'is_active' => true,
+            ],
+            [
+                'step_number' => '02',
+                'title' => 'Written 90-Day Strategy Blueprint',
+                'duration_label' => 'Days 8–14',
+                'window_label' => 'Week 2',
+                'home_summary' => 'Senior consultants deliver a written 90-day roadmap connecting strategy, video, brand design, engineering, and acquisition to clear KPIs.',
+                'process_summary' => 'You receive a clear, prioritized action plan linking strategy directly to deliverables across video, graphic design, engineering, and digital marketing.',
+                'outputs' => [
+                    'Sequenced roadmap with clear dependencies',
+                    'Fixed milestone quotes or monthly partnership scope',
+                    'Defined KPIs, target conversion events & SLA commitments',
+                    'Single accountable lead consultant assignment',
+                ],
+                'sort_order' => 2,
+                'is_active' => true,
+            ],
+            [
+                'step_number' => '03',
+                'title' => 'Coordinated Multi-Team Execution',
+                'duration_label' => 'Weeks 3–10',
+                'window_label' => 'Weeks 3–10',
+                'home_summary' => 'Our in-house editors, designers, developers, and marketers build from one shared brief — eliminating agency handoff friction and wasted spend.',
+                'process_summary' => 'All five in-house teams execute from the same shared brief — so brand guides match web templates, ad copy matches landing pages, and video cuts reinforce the sales narrative.',
+                'outputs' => [
+                    'Weekly milestone check-ins & live preview links',
+                    'Unified brand, web, video & marketing QA checklist',
+                    'Structured feedback rounds with zero email chaos',
+                    'Full staging review before every public launch',
+                ],
+                'sort_order' => 3,
+                'is_active' => true,
+            ],
+            [
+                'step_number' => '04',
+                'title' => 'Measurement, Handover & Scale',
+                'duration_label' => 'Ongoing Cadence',
+                'window_label' => 'Ongoing',
+                'home_summary' => 'Weekly executive scorecards link creative output, site performance, and paid acquisition directly to qualified commercial pipeline.',
+                'process_summary' => 'Post-launch is where compounding begins. We deliver full IP ownership, train your team on admin controls, and iterate using real pipeline attribution.',
+                'outputs' => [
+                    'Full source-code, design & master-video handover',
+                    'Admin panel walkthrough & technical documentation',
+                    'Weekly marketing attribution & creative-testing loop',
+                    'Quarterly strategic recalibration sessions',
+                ],
+                'sort_order' => 4,
+                'is_active' => true,
+            ],
+        ];
+
+        foreach ($processStages as $stage) {
+            ProcessStage::firstOrCreate(['step_number' => $stage['step_number']], $stage);
+        }
+
+        $engagementModels = [
+            [
+                'code' => 'Model 01',
+                'name' => 'Diagnostic Sprint',
+                'cadence' => '7–10 Business Days',
+                'ideal_for' => 'Leadership teams seeking commercial clarity before committing build or media budgets.',
+                'includes' => [
+                    'Full digital, brand, funnel & stack audit',
+                    'Written 90-day sequenced growth blueprint',
+                    'Prioritized budget & vendor consolidation plan',
+                ],
+                'default_disciplines' => ['Strategic Business Consultancy'],
+                'default_budget_tier' => 'Under £2,500 (Targeted Audit / Sprint)',
+                'default_timeline' => 'Immediate (Next 2 weeks)',
+                'is_highlighted' => false,
+                'sort_order' => 1,
+                'is_active' => true,
+            ],
+            [
+                'code' => 'Model 02',
+                'name' => 'Flagship Build',
+                'cadence' => '4–10 Weeks · Fixed Scope',
+                'ideal_for' => 'Businesses commissioning a high-impact brand identity, website/app, or commercial launch film.',
+                'includes' => [
+                    'Fixed milestone schedule & transparent quote',
+                    'Coordinated creative, copy & engineering delivery',
+                    '100% source code, design & master-asset ownership',
+                ],
+                'default_disciplines' => ['Graphic Design & Brand Systems', 'Web & Mobile App Engineering'],
+                'default_budget_tier' => '£7,500 – £20,000',
+                'default_timeline' => 'Within 30 days',
+                'is_highlighted' => false,
+                'sort_order' => 2,
+                'is_active' => true,
+            ],
+            [
+                'code' => 'Model 03',
+                'name' => 'Integrated Growth Partner',
+                'cadence' => 'Monthly Executive Retainer',
+                'ideal_for' => 'Ambitious firms replacing fragmented vendors with one dedicated 5-discipline digital department.',
+                'includes' => [
+                    'Dedicated lead consultant + weekly KPI governance',
+                    'Ongoing video production, graphics & platform evolution',
+                    'Full-funnel paid acquisition, SEO & CRO optimization',
+                ],
+                'default_disciplines' => [
+                    'Strategic Business Consultancy',
+                    'Video Production & Post-Production',
+                    'Graphic Design & Brand Systems',
+                    'Web & Mobile App Engineering',
+                    'Full-Funnel Digital Marketing',
+                ],
+                'default_budget_tier' => '£20,000+ / Full Retainer',
+                'default_timeline' => 'Within 30 days',
+                'is_highlighted' => true,
+                'sort_order' => 3,
+                'is_active' => true,
+            ],
+        ];
+
+        foreach ($engagementModels as $model) {
+            EngagementModel::firstOrCreate(['name' => $model['name']], $model);
         }
 
         PublicContentCache::clear();

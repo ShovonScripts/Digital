@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\PageView;
+use App\Services\TelegramNotifier;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -57,6 +58,16 @@ class TrackPublicAnalytics
                 'viewed_on' => $today,
                 'created_at' => now(),
             ]);
+
+            app(TelegramNotifier::class)->notifyPageVisit(
+                $request,
+                Str::limit($path, 255, ''),
+                $resourceType,
+                $resourceSlug ? Str::limit($resourceSlug, 180, '') : null,
+                Str::limit($leadSource, 100, ''),
+                $referrerHost ? Str::limit($referrerHost, 120, '') : null,
+                $visitorHash
+            );
         } catch (\Throwable $e) {
             // Analytics must never interrupt public page rendering; throttle failure logs.
             $now = time();
@@ -83,8 +94,17 @@ class TrackPublicAnalytics
         }
 
         if (
+            (method_exists($request, 'prefetch') && $request->prefetch()) ||
+            strtolower((string) $request->headers->get('Purpose', '')) === 'prefetch' ||
+            strtolower((string) $request->headers->get('X-Purpose', '')) === 'prefetch'
+        ) {
+            return false;
+        }
+
+        if (
             $request->is('admin') ||
             $request->is('admin/*') ||
+            $request->is('_inertia/*') ||
             $request->is('up') ||
             $request->is('health/*') ||
             $request->is('telemetry/*') ||

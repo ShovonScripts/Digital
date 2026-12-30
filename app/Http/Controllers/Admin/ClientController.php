@@ -8,6 +8,7 @@ use App\Models\Client;
 use App\Models\ClientContact;
 use App\Models\ConsultationRequest;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +24,8 @@ class ClientController extends Controller
     {
         Gate::authorize('viewAny', Client::class);
 
-        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
-        $status = (string) $request->query('status', 'all');
+        $search = mb_substr(trim($this->queryStringParam($request, 'search')), 0, 120);
+        $status = $this->queryStringParam($request, 'status', 'all');
         $showTrashed = $request->boolean('trashed');
 
         $selectColumns = [
@@ -50,12 +51,12 @@ class ClientController extends Controller
         }
 
         if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
+            $escaped = $this->escapeLike($search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('company_name', 'like', "%{$escaped}%")
-                    ->orWhere('client_code', 'like', "%{$escaped}%")
-                    ->orWhere('primary_email', 'like', "%{$escaped}%")
-                    ->orWhere('industry', 'like', "%{$escaped}%");
+                $q->whereRaw("company_name LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("client_code LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("primary_email LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("industry LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
             });
         }
 
@@ -100,11 +101,11 @@ class ClientController extends Controller
         $contactTitle = trim((string) ($data['primary_contact_title'] ?? ''));
         unset($data['primary_contact_name'], $data['primary_contact_title']);
 
-        $data['client_code'] = Client::generateClientCode();
         $data['primary_email'] = Str::lower(trim($data['primary_email']));
         $data['account_manager_id'] = ($data['account_manager_id'] ?? null) ?: $request->user()->id;
 
-        $client = DB::transaction(function () use ($data, $contactName, $contactTitle, $request): Client {
+        $client = $this->createClientWithCodeRetry(function () use ($data, $contactName, $contactTitle, $request): Client {
+            $data['client_code'] = Client::generateClientCode();
             $created = Client::create($data);
 
             if ($contactName !== '') {
@@ -213,13 +214,16 @@ class ClientController extends Controller
     {
         Gate::authorize('create', Client::class);
 
-        $result = DB::transaction(function () use ($lead, $request): array {
+        $result = $this->runWithClientCodeRetry(function () use ($lead, $request): array {
             $lockedLead = ConsultationRequest::whereKey($lead->id)->lockForUpdate()->firstOrFail();
 
             if ($lockedLead->converted_client_id) {
                 $existing = Client::withTrashed()->find($lockedLead->converted_client_id);
                 if ($existing) {
-                    return ['client' => $existing, 'mode' => 'already_converted'];
+                    return [
+                        'client' => $existing,
+                        'mode' => $existing->trashed() ? 'already_converted_archived' : 'already_converted',
+                    ];
                 }
             }
 
@@ -295,6 +299,11 @@ class ClientController extends Controller
         });
 
         $client = $result['client'];
+        if ($result['mode'] === 'already_converted_archived') {
+            return redirect()->route('admin.clients.index', ['trashed' => 1])
+                ->with('success', "Lead {$lead->reference_code} is linked to archived client {$client->client_code} ({$client->company_name}). Restore the client from Archived to open it.");
+        }
+
         $message = match ($result['mode']) {
             'already_converted' => "Lead {$lead->reference_code} is already linked to {$client->client_code} ({$client->company_name}).",
             'linked' => "Lead {$lead->reference_code} linked to existing client {$client->client_code} without duplication.",
@@ -388,7 +397,20 @@ class ClientController extends Controller
         DB::transaction(function () use ($client, $contact, $request): void {
             $email = $contact->email;
             if ($contact->user_id) {
-                User::whereKey($contact->user_id)->update(['is_active' => false]);
+                User::whereKey($contact->user_id)->update([
+                    'is_active' => false,
+                    'remember_token' => Str::random(60),
+                ]);
+
+                if (config('session.driver') === 'database') {
+                    try {
+                        DB::table(config('session.table', 'sessions'))
+                            ->where('user_id', $contact->user_id)
+                            ->delete();
+                    } catch (\Throwable) {
+                        // Safe fallback if session table is absent
+                    }
+                }
             }
             $contact->delete();
 
@@ -415,12 +437,40 @@ class ClientController extends Controller
             'currency' => ['required', Rule::in(Client::CURRENCIES)],
             'tax_vat_number' => ['nullable', 'string', 'max:80'],
             'status' => ['required', Rule::in(array_keys(Client::STATUSES))],
-            'account_manager_id' => ['nullable', 'integer', 'exists:users,id'],
+            'account_manager_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')
+                    ->where('is_active', true)
+                    ->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CONSULTANT, User::ROLE_PROJECT_MANAGER]),
+            ],
             'internal_notes' => ['nullable', 'string', 'max:5000'],
             ...(! $isUpdate ? [
                 'primary_contact_name' => ['nullable', 'string', 'max:140'],
                 'primary_contact_title' => ['nullable', 'string', 'max:120'],
             ] : []),
         ]);
+    }
+
+    private function createClientWithCodeRetry(callable $callback): Client
+    {
+        return $this->runWithClientCodeRetry($callback);
+    }
+
+    private function runWithClientCodeRetry(callable $callback): mixed
+    {
+        $attempts = 0;
+        while (true) {
+            try {
+                return DB::transaction($callback);
+            } catch (QueryException $e) {
+                $attempts++;
+                $isUnique = str_contains($e->getMessage(), 'UNIQUE')
+                    || in_array((string) $e->getCode(), ['23000', '23505'], true);
+                if ($attempts >= 3 || ! $isUnique) {
+                    throw $e;
+                }
+            }
+        }
     }
 }

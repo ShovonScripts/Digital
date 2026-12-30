@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowRight, ArrowUpRight, Check, Play } from 'lucide-react';
 import OptimizedImage from './OptimizedImage';
 
-const SHORT_TAB_LABELS = {
+const FALLBACK_SHORT_TAB_LABELS = {
     'strategic-consultancy': 'Consultancy',
     'video-production': 'Video Suite',
     'graphic-design-brand': 'Brand Design',
@@ -24,12 +24,21 @@ export default function EcosystemExplorer({ services = [], onWatchShowreel }) {
             {/* Architectural Horizontal Tab Ledger (Zero box-in-box nesting) */}
             <div
                 role="tablist"
-                aria-label="NDC Five Integrated Disciplines"
-                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-y border-[#E3E6E2]"
+                aria-label="NDC Integrated Disciplines"
+                className={`grid grid-cols-2 sm:grid-cols-3 ${
+                    services.length >= 5
+                        ? 'lg:grid-cols-5'
+                        : services.length === 4
+                          ? 'lg:grid-cols-4'
+                          : 'lg:grid-cols-3'
+                } border-y border-[#E3E6E2]`}
             >
                 {services.map((service, idx) => {
                     const selected = idx === activeIndex;
-                    const shortLabel = SHORT_TAB_LABELS[service.slug] || service.title;
+                    const shortLabel =
+                        (service.short_label && service.short_label.trim()) ||
+                        FALLBACK_SHORT_TAB_LABELS[service.slug] ||
+                        service.title;
                     return (
                         <button
                             key={service.slug}

@@ -93,17 +93,31 @@ export async function optimisticRequest(url, { method = 'PATCH', body = {}, sign
     }
 
     const requestId = response.headers?.get?.('X-Request-Id') || null;
+    const contentType = String(response.headers?.get?.('Content-Type') || '').toLowerCase();
+    const isJson = contentType.includes('application/json');
+
+    // If middleware redirected an expired/deactivated session to the HTML login page, fail explicitly instead of silently succeeding.
+    if (response.redirected && !isJson) {
+        const err = new Error('Your session has expired or your account is no longer active. Please sign in again.');
+        err.status = 401;
+        err.requestId = requestId;
+        throw err;
+    }
 
     let payload = null;
-    try {
-        payload = await response.json();
-    } catch {
-        payload = null;
+    if (isJson) {
+        try {
+            payload = await response.json();
+        } catch {
+            payload = null;
+        }
     }
 
     if (!response.ok) {
         let message = 'Update failed. Changes were reverted.';
-        if (response.status === 419) {
+        if (response.status === 401) {
+            message = payload?.message || 'Authentication required. Please sign in again.';
+        } else if (response.status === 419) {
             message = 'Your session expired. Refresh the page and try again.';
         } else if (response.status === 403) {
             message = payload?.message || 'You do not have permission to perform this action.';
@@ -134,6 +148,13 @@ export async function optimisticRequest(url, { method = 'PATCH', body = {}, sign
         err.status = response.status;
         err.requestId = requestId || payload?.request_id || null;
         err.errors = payload?.errors || null;
+        throw err;
+    }
+
+    if (response.status !== 204 && !isJson) {
+        const err = new Error('Unexpected server response. Changes were reverted — please refresh and try again.');
+        err.status = response.status;
+        err.requestId = requestId;
         throw err;
     }
 

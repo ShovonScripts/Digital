@@ -7,6 +7,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 
 class AdminResetPasswordNotification extends Notification implements ShouldQueue
@@ -17,9 +18,12 @@ class AdminResetPasswordNotification extends Notification implements ShouldQueue
 
     public int $timeout = 30;
 
-    public function __construct(
-        private readonly string $token
-    ) {
+    private readonly string $encryptedToken;
+
+    public function __construct(string $token)
+    {
+        // Encrypt reset token so plaintext tokens are never stored in jobs/failed_jobs payloads.
+        $this->encryptedToken = Crypt::encryptString($token);
         $this->onQueue('emails');
         $this->afterCommit();
     }
@@ -49,16 +53,20 @@ class AdminResetPasswordNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
+        $token = Crypt::decryptString($this->encryptedToken);
+
         $resetUrl = url(route('password.reset', [
-            'token' => $this->token,
+            'token' => $token,
             'email' => $notifiable->getEmailForPasswordReset(),
         ], false));
 
         $expireMinutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
         $site = SiteSetting::getAllCached();
 
+        $subject = trim((string) ($site['email_reset_subject'] ?? '')) ?: 'Reset Your NDC Command Desk Password';
+
         return (new MailMessage)
-            ->subject('Reset Your NDC Command Desk Password')
+            ->subject($subject)
             ->view('emails.password-reset', [
                 'user' => $notifiable,
                 'resetUrl' => $resetUrl,

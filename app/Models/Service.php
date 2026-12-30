@@ -20,6 +20,7 @@ class Service extends Model
         'slug',
         'pillar_number',
         'title',
+        'short_label',
         'tagline',
         'summary',
         'description',

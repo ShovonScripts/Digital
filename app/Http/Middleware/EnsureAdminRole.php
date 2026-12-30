@@ -14,6 +14,10 @@ class EnsureAdminRole
         $user = $request->user();
 
         if (! $user) {
+            if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                return response()->json(['message' => 'Authentication required.'], 401);
+            }
+
             return redirect()->route('admin.login');
         }
 
@@ -21,6 +25,10 @@ class EnsureAdminRole
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                return response()->json(['message' => 'This account has been deactivated.'], 403);
+            }
 
             return redirect()->route('admin.login')->with('error', 'This account has been deactivated.');
         }

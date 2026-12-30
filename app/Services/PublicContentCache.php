@@ -4,11 +4,15 @@ namespace App\Services;
 
 use App\Models\BlogCategory;
 use App\Models\CaseStudy;
+use App\Models\EngagementModel;
 use App\Models\Faq;
+use App\Models\LegalPage;
 use App\Models\Post;
+use App\Models\ProcessStage;
 use App\Models\Service;
 use App\Models\SiteSetting;
 use App\Models\Testimonial;
+use App\Models\WorkCategory;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -32,9 +36,19 @@ class PublicContentCache
 
     public const TAG_SITEMAP = 'ndc_sitemap';
 
+    public const TAG_CMS_CONTENT = 'ndc_cms_content';
+
     private const SERVICES_KEY = 'ndc_public_services';
 
     private const CASE_STUDIES_KEY = 'ndc_public_case_studies';
+
+    private const WORK_CATEGORIES_KEY = 'ndc_public_work_categories';
+
+    private const LEGAL_PAGES_KEY = 'ndc_public_legal_pages';
+
+    private const PROCESS_STAGES_KEY = 'ndc_public_process_stages';
+
+    private const ENGAGEMENT_MODELS_KEY = 'ndc_public_engagement_models';
 
     private const FAQS_KEY = 'ndc_public_faqs';
 
@@ -110,6 +124,17 @@ class PublicContentCache
         });
     }
 
+    public static function workCategories(): array
+    {
+        return self::rememberArray(self::TAG_WORK, 'work_categories', self::WORK_CATEGORIES_KEY, self::STATIC_TTL, function () {
+            return WorkCategory::query()
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'slug', 'name', 'short_label', 'description', 'sort_order'])
+                ->toArray();
+        });
+    }
+
     /**
      * Lean card projection derived from cached case studies (omits heavy detail narrative & SEO text).
      */
@@ -137,7 +162,20 @@ class PublicContentCache
             'case_studies',
             $cacheKey,
             self::STATIC_TTL[0],
-            static fn (): ?array => CaseStudy::published()->with('images')->where('slug', $slug)->first()?->toArray()
+            static function () use ($slug): ?array {
+                $row = CaseStudy::published()->with('images')->where('slug', $slug)->first()?->toArray();
+                if ($row === null) {
+                    return null;
+                }
+                $row['thumbnail_variants'] = ImageOptimizer::existingVariantWidths($row['thumbnail_path'] ?? null);
+                if (! empty($row['images']) && is_array($row['images'])) {
+                    foreach ($row['images'] as $i => $img) {
+                        $row['images'][$i]['variants'] = ImageOptimizer::existingVariantWidths($img['image_path'] ?? null);
+                    }
+                }
+
+                return $row;
+            }
         );
     }
 
@@ -173,8 +211,41 @@ class PublicContentCache
         });
     }
 
+    public static function legalPages(): array
+    {
+        return self::rememberArray(self::TAG_CMS_CONTENT, 'legal_pages', self::LEGAL_PAGES_KEY, self::STATIC_TTL, function () {
+            return LegalPage::query()->orderBy('id')->get()->toArray();
+        });
+    }
+
+    public static function legalPageBySlug(string $slug): ?array
+    {
+        foreach (self::legalPages() as $page) {
+            if (($page['slug'] ?? '') === $slug) {
+                return $page;
+            }
+        }
+
+        return null;
+    }
+
+    public static function processStages(): array
+    {
+        return self::rememberArray(self::TAG_CMS_CONTENT, 'process_stages', self::PROCESS_STAGES_KEY, self::STATIC_TTL, function () {
+            return ProcessStage::active()->get()->toArray();
+        });
+    }
+
+    public static function engagementModels(): array
+    {
+        return self::rememberArray(self::TAG_CMS_CONTENT, 'engagement_models', self::ENGAGEMENT_MODELS_KEY, self::STATIC_TTL, function () {
+            return EngagementModel::active()->get()->toArray();
+        });
+    }
+
     public static function latestPosts(int $limit = 3): array
     {
+        $limit = max(1, min(24, $limit));
         $version = Cache::supportsTags() ? 1 : self::version(self::POSTS_VERSION_KEY);
         $baseKey = $limit === 3 ? self::LATEST_POSTS_KEY : self::LATEST_POSTS_KEY."_{$limit}";
         $key = Cache::supportsTags() ? $baseKey : "{$baseKey}_v{$version}";
@@ -215,11 +286,19 @@ class PublicContentCache
             'posts',
             $cacheKey,
             self::EDITORIAL_TTL[0],
-            static fn (): ?array => Post::live()
-                ->with(['category:id,name,slug', 'author:id,name'])
-                ->where('slug', $slug)
-                ->first()
-                ?->toArray()
+            static function () use ($slug): ?array {
+                $row = Post::live()
+                    ->with(['category:id,name,slug', 'author:id,name'])
+                    ->where('slug', $slug)
+                    ->first()
+                    ?->toArray();
+                if ($row === null) {
+                    return null;
+                }
+                $row['featured_image_variants'] = ImageOptimizer::existingVariantWidths($row['featured_image_path'] ?? null);
+
+                return $row;
+            }
         );
     }
 
@@ -258,6 +337,7 @@ class PublicContentCache
 
     public static function insightTags(int $limit = 24): array
     {
+        $limit = max(1, min(100, $limit));
         $version = Cache::supportsTags() ? 1 : self::version(self::POSTS_VERSION_KEY);
         $baseKey = $limit === 24 ? self::INSIGHT_TAGS_KEY : self::INSIGHT_TAGS_KEY."_{$limit}";
         $key = Cache::supportsTags() ? $baseKey : "{$baseKey}_v{$version}";
@@ -321,8 +401,13 @@ class PublicContentCache
 
     public static function forgetCaseStudies(): void
     {
-        self::forgetDomain(self::TAG_WORK, [self::CASE_STUDIES_KEY], self::WORK_VERSION_KEY);
+        self::forgetDomain(self::TAG_WORK, [self::CASE_STUDIES_KEY, self::WORK_CATEGORIES_KEY], self::WORK_VERSION_KEY);
         self::forgetSitemap();
+    }
+
+    public static function forgetWorkCategories(): void
+    {
+        self::forgetDomain(self::TAG_WORK, [self::WORK_CATEGORIES_KEY], self::WORK_VERSION_KEY);
     }
 
     public static function forgetFaqs(): void
@@ -351,6 +436,16 @@ class PublicContentCache
         self::forgetDomain(self::TAG_SITEMAP, [], self::SITEMAP_VERSION_KEY);
     }
 
+    public static function forgetCmsContent(): void
+    {
+        self::forgetDomain(self::TAG_CMS_CONTENT, [
+            self::LEGAL_PAGES_KEY,
+            self::PROCESS_STAGES_KEY,
+            self::ENGAGEMENT_MODELS_KEY,
+        ]);
+        self::forgetSitemap();
+    }
+
     public static function clear(): void
     {
         self::forgetSettings();
@@ -359,6 +454,7 @@ class PublicContentCache
         self::forgetFaqs();
         self::forgetTestimonials();
         self::forgetPosts();
+        self::forgetCmsContent();
         self::clearRequestMemoization();
     }
 
@@ -555,7 +651,17 @@ class PublicContentCache
 
     private static function bumpVersion(string $versionKey): void
     {
-        Cache::put($versionKey, self::version($versionKey) + 1, now()->addDays(30));
+        try {
+            if (! Cache::has($versionKey)) {
+                Cache::add($versionKey, 1, now()->addDays(30));
+            }
+            $incremented = Cache::increment($versionKey);
+            if ($incremented === false) {
+                Cache::put($versionKey, self::version($versionKey) + 1, now()->addDays(30));
+            }
+        } catch (\Throwable) {
+            Cache::put($versionKey, self::version($versionKey) + 1, now()->addDays(30));
+        }
     }
 
     private static function memoize(string $reqKey, mixed $value): void

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceSessionValidity;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -26,9 +27,9 @@ class UserController extends Controller
     {
         Gate::authorize('viewAny', User::class);
 
-        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
-        $role = (string) $request->query('role', 'all');
-        $status = (string) $request->query('status', 'all');
+        $search = mb_substr(trim($this->queryStringParam($request, 'search')), 0, 120);
+        $role = $this->queryStringParam($request, 'role', 'all');
+        $status = $this->queryStringParam($request, 'status', 'all');
 
         $query = User::query()
             ->where('role', '!=', User::ROLE_CLIENT)
@@ -46,10 +47,10 @@ class UserController extends Controller
         }
 
         if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
+            $escaped = $this->escapeLike($search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('name', 'like', "%{$escaped}%")
-                    ->orWhere('email', 'like', "%{$escaped}%");
+                $q->whereRaw("name LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("email LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
             });
         }
 
@@ -154,14 +155,21 @@ class UserController extends Controller
 
             $oldRole = $fresh->role;
             $oldActive = $fresh->is_active;
+            $oldEmail = $fresh->email;
+            $newEmail = Str::lower(trim($validated['email']));
 
             $fresh->forceFill([
                 'name' => trim($validated['name']),
-                'email' => Str::lower(trim($validated['email'])),
+                'email' => $newEmail,
                 'role' => $newRole,
                 'is_active' => $newActive,
                 ...((! $newActive || $oldRole !== $newRole) ? ['remember_token' => Str::random(60)] : []),
             ])->save();
+
+            if (! $newActive || Str::lower($oldEmail) !== $newEmail) {
+                $this->revokePasswordResetTokens($oldEmail);
+                $this->revokePasswordResetTokens($newEmail);
+            }
 
             if (! $newActive) {
                 $this->invalidateUserSessions($fresh->id);
@@ -255,6 +263,7 @@ class UserController extends Controller
                 'remember_token' => Str::random(60),
             ])->save();
 
+            $this->revokePasswordResetTokens($user->email);
             $this->invalidateUserSessions($user->id, $request->user()->id === $user->id ? $request->session()->getId() : null);
 
             // Never log raw passwords
@@ -262,6 +271,11 @@ class UserController extends Controller
                 'email' => $user->email,
             ], $request->ip());
         });
+
+        if ($request->user()->id === $user->id) {
+            EnforceSessionValidity::syncCurrentSession($request, $user->fresh());
+            $request->session()->regenerate();
+        }
 
         return back()->with('success', "Password updated for {$user->email} and active sessions invalidated.");
     }
@@ -293,6 +307,17 @@ class UserController extends Controller
         }
 
         return back()->with('success', "Password recovery email queued for delivery to {$user->email}.");
+    }
+
+    private function revokePasswordResetTokens(string $email): void
+    {
+        try {
+            DB::table(config('auth.passwords.users.table', 'password_reset_tokens'))
+                ->whereRaw('LOWER(email) = ?', [Str::lower(trim($email))])
+                ->delete();
+        } catch (\Throwable) {
+            // Safe fallback if table is absent
+        }
     }
 
     private function invalidateUserSessions(int $userId, ?string $exceptSessionId = null): void

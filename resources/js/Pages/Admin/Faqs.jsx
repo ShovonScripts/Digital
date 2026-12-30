@@ -8,7 +8,7 @@ import { useOptimisticList } from '../../hooks/useOptimisticList';
 import { optimisticRequest } from '../../lib/optimisticRequest';
 
 function FaqEditCard({ faq, onCancel }) {
-    const { data, setData, patch, processing } = useForm({
+    const { data, setData, patch, processing, errors } = useForm({
         category: faq.category || 'Engagement Model',
         question: faq.question || '',
         answer: faq.answer || '',
@@ -34,6 +34,13 @@ function FaqEditCard({ faq, onCancel }) {
                     <X className="w-4 h-4" />
                 </button>
             </div>
+            {Object.keys(errors).length > 0 && (
+                <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-3 py-2 text-[12px] space-y-0.5">
+                    {Object.values(errors).map((msg, i) => (
+                        <p key={i}>{msg}</p>
+                    ))}
+                </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <input
                     type="text"
@@ -101,7 +108,7 @@ export default function Faqs({ faqs = [] }) {
     const [editingId, setEditingId] = useState(null);
     const [notice, setNotice] = useState(null);
     const { items: rows, patchItem, removeItem } = useOptimisticList(faqs);
-    const { data, setData, post, processing, reset } = useForm({
+    const { data, setData, post, processing, errors, reset } = useForm({
         category: 'Engagement Model',
         question: '',
         answer: '',
@@ -181,7 +188,14 @@ export default function Faqs({ faqs = [] }) {
 
             {showNew && (
                 <form onSubmit={handleCreate} className="bg-white border border-[#E3E6E2] p-6 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {Object.keys(errors).length > 0 && (
+                        <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-3 py-2 text-[12px] space-y-0.5">
+                            {Object.values(errors).map((msg, i) => (
+                                <p key={i}>{msg}</p>
+                            ))}
+                        </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                         <input
                             type="text"
                             required
@@ -197,6 +211,15 @@ export default function Faqs({ faqs = [] }) {
                             value={data.question}
                             onChange={(e) => setData('question', e.target.value)}
                             className="sm:col-span-2 h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
+                        />
+                        <input
+                            type="number"
+                            min={0}
+                            value={data.sort_order}
+                            onChange={(e) => setData('sort_order', Number(e.target.value))}
+                            placeholder="Order"
+                            aria-label="Sort order"
+                            className="h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
                         />
                     </div>
                     <textarea

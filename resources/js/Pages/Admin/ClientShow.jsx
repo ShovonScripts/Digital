@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, Building2, Mail, Plus, Save, Trash2, UserCheck, Users } from 'lucide-react';
+import { ArrowLeft, Building2, Edit3, Mail, Plus, Save, Trash2, UserCheck, Users } from 'lucide-react';
 import AdminLayout from './AdminLayout';
 
 export default function ClientShow({
@@ -12,6 +12,7 @@ export default function ClientShow({
     canDelete = false,
 }) {
     const [showContactForm, setShowContactForm] = useState(false);
+    const [editingContactId, setEditingContactId] = useState(null);
 
     const profileForm = useForm({
         company_name: client.company_name || '',
@@ -43,14 +44,46 @@ export default function ClientShow({
         profileForm.patch(`/admin/clients/${client.id}`, { preserveScroll: true });
     };
 
-    const addContact = (e) => {
+    const openAddContact = () => {
+        setEditingContactId(null);
+        contactForm.reset();
+        contactForm.clearErrors();
+        setShowContactForm((v) => !v || editingContactId !== null);
+    };
+
+    const openEditContact = (contact) => {
+        setEditingContactId(contact.id);
+        contactForm.clearErrors();
+        contactForm.setData({
+            full_name: contact.full_name || '',
+            job_title: contact.job_title || '',
+            email: contact.email || '',
+            phone: contact.phone || '',
+            is_primary: Boolean(contact.is_primary),
+            is_billing_contact: Boolean(contact.is_billing_contact),
+        });
+        setShowContactForm(true);
+    };
+
+    const closeContactForm = () => {
+        setShowContactForm(false);
+        setEditingContactId(null);
+        contactForm.reset();
+        contactForm.clearErrors();
+    };
+
+    const saveContact = (e) => {
         e.preventDefault();
+        if (editingContactId) {
+            contactForm.patch(`/admin/clients/${client.id}/contacts/${editingContactId}`, {
+                preserveScroll: true,
+                onSuccess: () => closeContactForm(),
+            });
+            return;
+        }
         contactForm.post(`/admin/clients/${client.id}/contacts`, {
             preserveScroll: true,
-            onSuccess: () => {
-                contactForm.reset();
-                setShowContactForm(false);
-            },
+            onSuccess: () => closeContactForm(),
         });
     };
 
@@ -102,6 +135,14 @@ export default function ClientShow({
                         <Building2 className="w-4 h-4 text-[#C6923A]" />
                         <h2 className="font-display text-2xl text-[#0E1116]">Client Organization Profile</h2>
                     </div>
+
+                    {Object.keys(profileForm.errors).length > 0 && (
+                        <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-4 py-3 text-[13px] space-y-1">
+                            {Object.values(profileForm.errors).map((msg, i) => (
+                                <p key={i}>{msg}</p>
+                            ))}
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -263,7 +304,7 @@ export default function ClientShow({
                             {canEdit && (
                                 <button
                                     type="button"
-                                    onClick={() => setShowContactForm((v) => !v)}
+                                    onClick={openAddContact}
                                     className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0E1116] text-white text-[12px] font-semibold rounded-[2px] cursor-pointer"
                                 >
                                     <Plus className="w-3.5 h-3.5" />
@@ -273,7 +314,17 @@ export default function ClientShow({
                         </div>
 
                         {showContactForm && canEdit && (
-                            <form onSubmit={addContact} className="bg-[#F7F8F6] border border-[#E3E6E2] p-4 space-y-3">
+                            <form onSubmit={saveContact} className="bg-[#F7F8F6] border border-[#E3E6E2] p-4 space-y-3">
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#12352C]">
+                                    {editingContactId ? 'Edit Contact' : 'New Contact'}
+                                </p>
+                                {Object.keys(contactForm.errors).length > 0 && (
+                                    <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-3 py-2 text-[12px] space-y-0.5">
+                                        {Object.values(contactForm.errors).map((msg, i) => (
+                                            <p key={i}>{msg}</p>
+                                        ))}
+                                    </div>
+                                )}
                                 <input
                                     type="text"
                                     required
@@ -328,7 +379,7 @@ export default function ClientShow({
                                 <div className="flex justify-end gap-2">
                                     <button
                                         type="button"
-                                        onClick={() => setShowContactForm(false)}
+                                        onClick={closeContactForm}
                                         className="px-3 py-1.5 text-[12px] text-[#5B6470] cursor-pointer"
                                     >
                                         Cancel
@@ -338,7 +389,7 @@ export default function ClientShow({
                                         disabled={contactForm.processing}
                                         className="px-3.5 py-1.5 bg-[#12352C] text-white text-[12px] font-semibold rounded-[2px] cursor-pointer"
                                     >
-                                        Save Contact
+                                        {editingContactId ? 'Update Contact' : 'Save Contact'}
                                     </button>
                                 </div>
                             </form>
@@ -377,14 +428,24 @@ export default function ClientShow({
                                             )}
                                         </div>
                                         {canEdit && (
-                                            <button
-                                                type="button"
-                                                onClick={() => removeContact(c)}
-                                                aria-label={`Remove ${c.full_name}`}
-                                                className="p-1.5 text-[#8C96A3] hover:text-[#7A231E] cursor-pointer"
-                                            >
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                            </button>
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openEditContact(c)}
+                                                    aria-label={`Edit ${c.full_name}`}
+                                                    className="p-1.5 text-[#8C96A3] hover:text-[#12352C] cursor-pointer"
+                                                >
+                                                    <Edit3 className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeContact(c)}
+                                                    aria-label={`Remove ${c.full_name}`}
+                                                    className="p-1.5 text-[#8C96A3] hover:text-[#7A231E] cursor-pointer"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
                                         )}
                                     </div>
                                 ))}

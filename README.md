@@ -1,66 +1,139 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Nasir Digital Consultancy (NDC) Platform
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Full-stack executive website, global CMS, Client CRM, Commercial Proposals system, and Telegram Activity Reporting platform built for **NASIR DIGITAL CONSULTANCY LIMITED** (England & Wales Company No. `15349586`).
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Tech Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Layer | Technology |
+| :--- | :--- |
+| **Backend** | PHP 8.2+, Laravel 12, Inertia.js v3 (`inertiajs/inertia-laravel`) |
+| **Frontend** | React 19, Vite 6, Tailwind CSS 4, `lucide-react` |
+| **Database** | MySQL 8+ / MariaDB 10.4+ (production & local XAMPP) · SQLite (`:memory:` testing) |
+| **Media Pipeline** | PHP GD WebP optimization with EXIF orientation fix & deferred responsive variants |
+| **Notifications** | Laravel Queues (SMTP mail + BotFather Telegram Bot API) |
+| **Hosting Target** | Standard PHP/MySQL shared hosting (cPanel) — zero Node.js runtime in production |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Architecture & Key Features
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### 1. Public Executive Website & Technical SEO
+- **Pages:** Home (`/`), Capabilities (`/capabilities`), Work Archive (`/work`), Case Blueprint Detail (`/work/{slug}` with multi-image galleries, captions & lightbox), Executive Insights (`/insights` & `/insights/{slug}`), Operating Process (`/process`), About & FAQs (`/about`), Strategy Audit Funnel (`/audit`), and Legal Policies (`/legal/{slug}`).
+- **SEO & Performance:** Per-page dynamic meta titles/descriptions, Open Graph & Twitter cards, escaped JSON-LD (`ProfessionalService`, `FAQPage`, `Article`), dynamic `sitemap.xml` and `robots.txt`, responsive `<picture>` images (`AVIF`/`WebP`), gzip/Brotli response compression (skipped on authenticated responses), and optional GA4 + Cloudflare Turnstile.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+### 2. Complete CMS & Backend Editability
+Every major public element is editable directly from the Admin Panel with instant cache invalidation:
+- **Global Settings (`/admin/settings`):** 6 organized tabs covering:
+  - **Identity & Contact** — Legal company name, short name, logo wordmark/subtitle, company number, address, email, WhatsApp desk, business hours, and availability badge.
+  - **Branding & Media** — Logo, favicon (`PNG`/`WebP`/`ICO`; SVG blocked), homepage hero, About hero, and default OG share image uploads (`POST`/`DELETE /admin/settings/media`), plus validated 6-digit hex theme color overrides.
+  - **Homepage** — Every hero, mandate comparison, proof ledger, disciplines, work, process, models, testimonials, insights, and closing section heading/copy plus card limits and section toggles.
+  - **Subpages & Audit** — Copy for `/capabilities`, `/work`, `/insights`, `/process`, `/about`, and `/audit`, plus configurable Business Stages, Budget Tiers, and Kickoff Timelines.
+  - **SEO & Analytics** — Default and per-page meta titles/descriptions plus optional GA4 Measurement ID.
+  - **Nav, Footer & Emails** — Header/footer navigation link builder (validated relative paths or `http`/`https` URLs), footer headings/copyright suffix, social links, and outgoing email subject/heading/intro templates.
+- **Capabilities Pillars (`/admin/capabilities`):** Full create, edit, delete, reorder, `short_label`, `pillar_number`, and image upload/picker.
+- **Work & Dynamic Categories (`/admin/work`):** Case Study CRUD, custom URL slugs, static thumbnail picker, multi-image galleries with captions & ordering, and dynamic Work Category CRUD (delete-protected while referenced).
+- **Pages, Process & Legal (`/admin/content`):** Markdown Legal Pages (`privacy`, `terms`, `sla` with live preview and safe `{{company_name}}` / `{{contact_email}}` token interpolation), Operating Process stages, and Engagement Models (synced with both Homepage cards and Strategy Audit presets).
+- **Insights, Testimonials & FAQs:** Markdown editorial publishing with categories, tags, and zero-cron scheduling (`/admin/insights`); verified client endorsements (`/admin/testimonials`); and sortable FAQ accordion (`/admin/faqs`).
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 3. Telegram Visitor & Activity Reporting (`/admin/settings` → `Telegram Alerts`)
+Built-in BotFather integration for real-time website visibility without slowing down page loads:
+- **Alerts (all individually toggleable):**
+  - **New Website Visitor** (landing page, traffic source, referrer, device/browser/OS, UTC timestamp; bot-filtered with configurable cooldown).
+  - **High-Intent Page Activity** (case studies, insights, `/audit`, `/capabilities`, `/process`, `/about` with per-visitor/path cooldown).
+  - **Strategy Audit Leads** (instant full brief summary, reference code, services, budget, timeline, source; duplicate-guarded).
+  - **Admin Sign-In Alerts** (user, role, device, timestamp).
+  - **Daily Summary Report** (`telegram:daily-report` scheduled hourly to dispatch once per day at your configured UTC hour, or triggered immediately with 1 click).
+- **Security:** BotFather token is stored encrypted (`Crypt::encryptString`), excluded from public Inertia payloads and `audit_logs`, redacted from log lines (`bot[REDACTED]`), strictly validated, HTML-escaped, and protected by `CircuitBreaker`. Optional visitor IP display defaults to **off** for GDPR friendliness.
 
-## Laravel Sponsors
+### 4. Role-Protected Command Desk (`/admin`), Client CRM & Proposals
+- **RBAC Roles:** `super_admin`, `consultant`, `project_manager`, `finance`, and `editor`, enforced by middleware and model policies.
+- **Client Operations:** Zero-duplication lead-to-client conversion, multi-contact management, itemized minor-unit proposals, immutable send snapshots, version cloning, and printable A4 views with stripped/safe Markdown.
+- **Security & Hardening:** Per-request nonce-based Content Security Policy (no `'unsafe-inline'` in `script-src`), cross-driver session revocation on password change/reset (`EnforceSessionValidity`), encrypted queued password-reset tokens, sensitive-data log redaction, tiered rate limits, CSV formula-injection neutralization, GD pixel-bomb guards, and Super Admin System Health dashboard (`/admin/health`).
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+---
 
-### Premium Partners
+## Local Setup (XAMPP MySQL / MariaDB)
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+1. **Install dependencies and initialize environment:**
+   ```bash
+   composer install
+   npm install
+   cp .env.example .env
+   php artisan key:generate
+   php artisan storage:link
+   ```
 
-## Contributing
+2. **Configure MySQL in `.env`:**
+   ```env
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=ndc_digital
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+3. **Create the `ndc_digital` database (`utf8mb4_unicode_ci`) and either migrate & seed OR import the ready dump:**
+   - **Option A — Migrate & Seed (recommended):**
+     ```bash
+     php artisan migrate --seed
+     ```
+   - **Option B — Import SQL dump:** Import [`database/ndc_digital.sql`](database/ndc_digital.sql) via phpMyAdmin / MySQL CLI.
 
-## Code of Conduct
+4. **Build frontend assets and run locally:**
+   ```bash
+   npm run build
+   php artisan serve
+   ```
+   Or run the full dev workflow (web server, queue worker, logs, Vite HMR):
+   ```bash
+   composer dev
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+5. **Admin Sign-In & Security Note:**
+   - Local seeded Super Admin email: `admin@ndc-agency.co.uk`
+   - In **production**, `DatabaseSeeder` requires a unique `NDC_ADMIN_PASSWORD` (12+ characters). If importing `database/ndc_digital.sql` into a live environment, **change the seeded admin password immediately** from `/admin/account`.
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Telegram BotFather Quick Setup
+1. Open **`@BotFather`** on Telegram, run `/newbot`, and copy the Bot Token.
+2. Start a chat with your new bot (or add it to a private group as an administrator).
+3. Obtain your numeric Chat ID (e.g. via `@userinfobot` or Telegram `getUpdates`).
+4. Sign in as Super Admin → **`/admin/settings` → `Telegram Alerts`** → paste Token & Chat ID → Save → click **`Send Test Message`**.
+5. Ensure the queue worker / scheduler is running (`php artisan queue:work` and cron `schedule:run`) so async visitor alerts and daily reports dispatch automatically.
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Operations & Artisan Commands
+
+| Command | Purpose |
+| :--- | :--- |
+| `php artisan ops:health --json` | Readiness and storage/DB/queue diagnostics |
+| `php artisan ops:maintain` | Prunes stale `page_views`, `audit_logs`, `failed_jobs`, and marks overdue proposals `expired` (scheduled daily at `03:15`) |
+| `php artisan telegram:daily-report` | Sends the 24-hour Telegram activity summary when due (`--force` to send immediately) |
+| `php artisan queue:work --stop-when-empty` | Processes queued emails, responsive image variants, and Telegram alerts (ideal for cPanel cron) |
+
+---
+
+## Quality Checks & Verification
+
+```bash
+php artisan test          # 77 passed (1,150 assertions)
+./vendor/bin/pint --test  # Laravel Pint style check passed
+npm run build             # Vite production bundle
+```
+
+MySQL/MariaDB strict compatibility (`ONLY_FULL_GROUP_BY`, portable `ESCAPE '!'` `LIKE` search across all controllers, `utf8mb4_unicode_ci`) has been verified against live MariaDB 10.4.32.
+
+---
+
+## Production Deployment (cPanel)
+See [CPANEL_DEPLOY.md](CPANEL_DEPLOY.md) and [.env.cpanel.example](.env.cpanel.example) for complete shared-hosting setup, `TRUSTED_PROXIES`, SMTP (`smtps`), queue/cron jobs, and post-deploy verification steps.
+
+---
+
+## License & Ownership
+Proprietary platform built for **NASIR DIGITAL CONSULTANCY LIMITED** (UK Company No. `15349586`).

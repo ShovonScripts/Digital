@@ -12,7 +12,8 @@ class SitemapController extends Controller
 {
     public function index(Request $request): Response
     {
-        $hostKey = md5($request->getSchemeAndHttpHost());
+        // Key sitemap cache by configured APP_URL to prevent Host-header cache flooding.
+        $hostKey = md5(rtrim((string) config('app.url', 'http://localhost'), '/'));
 
         $xml = PublicContentCache::rememberSitemap($hostKey, function () {
             $staticUrls = [
@@ -23,9 +24,6 @@ class SitemapController extends Controller
                 ['loc' => url('/process'), 'priority' => '0.8', 'changefreq' => 'monthly'],
                 ['loc' => url('/about'), 'priority' => '0.8', 'changefreq' => 'monthly'],
                 ['loc' => url('/audit'), 'priority' => '0.95', 'changefreq' => 'monthly'],
-                ['loc' => url('/legal/privacy'), 'priority' => '0.3', 'changefreq' => 'yearly'],
-                ['loc' => url('/legal/terms'), 'priority' => '0.3', 'changefreq' => 'yearly'],
-                ['loc' => url('/legal/sla'), 'priority' => '0.3', 'changefreq' => 'yearly'],
             ];
 
             $caseUrls = collect(PublicContentCache::caseStudies())->map(fn ($item) => [
@@ -47,7 +45,22 @@ class SitemapController extends Controller
                     ])->all();
             }
 
-            $all = array_merge($staticUrls, $caseUrls, $postUrls);
+            $legalUrls = collect(PublicContentCache::legalPages())->map(fn ($page) => [
+                'loc' => url('/legal/'.$page['slug']),
+                'lastmod' => isset($page['updated_at']) ? date('Y-m-d', strtotime($page['updated_at'])) : now()->format('Y-m-d'),
+                'priority' => '0.3',
+                'changefreq' => 'yearly',
+            ])->all();
+
+            if ($legalUrls === []) {
+                $legalUrls = [
+                    ['loc' => url('/legal/privacy'), 'priority' => '0.3', 'changefreq' => 'yearly'],
+                    ['loc' => url('/legal/terms'), 'priority' => '0.3', 'changefreq' => 'yearly'],
+                    ['loc' => url('/legal/sla'), 'priority' => '0.3', 'changefreq' => 'yearly'],
+                ];
+            }
+
+            $all = array_merge($staticUrls, $legalUrls, $caseUrls, $postUrls);
             $today = now()->format('Y-m-d');
 
             $lines = [

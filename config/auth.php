@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+
 return [
 
     /*
@@ -62,7 +64,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'model' => env('AUTH_MODEL', User::class),
         ],
 
         // 'users' => [
@@ -111,5 +113,17 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Initial Super Admin Seed Password
+    |--------------------------------------------------------------------------
+    |
+    | Used exclusively on first seed when the Super Admin account does not yet
+    | exist. Production seeding refuses to run without a strong unique value.
+    |
+    */
+
+    'seed_admin_password' => env('NDC_ADMIN_PASSWORD'),
 
 ];

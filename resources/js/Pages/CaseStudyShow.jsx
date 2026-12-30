@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Play, X } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
@@ -9,6 +9,8 @@ import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
 const VideoModal = lazy(() => import('../Components/VideoModal'));
 
 export default function CaseStudyShow({ caseStudy, related = [] }) {
+    const { props } = usePage();
+    const site = props.site || {};
     const [videoOpen, setVideoOpen] = useState(false);
     const [lightboxIdx, setLightboxIdx] = useState(null);
 
@@ -107,6 +109,7 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                             width="1248"
                             height="832"
                             sizes="(min-width: 1280px) 1200px, 100vw"
+                            responsiveWidths={caseStudy.thumbnail_variants}
                             priority
                             className="w-full h-full object-cover"
                         />
@@ -210,10 +213,16 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                                                 width="1200"
                                                 height="800"
                                                 sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                                                responsiveWidths={img.variants}
                                                 placeholder
                                                 className="w-full h-full object-cover ndc-img-zoom"
                                             />
                                         </div>
+                                        {img.caption && (
+                                            <p className="px-4 py-2.5 text-[12.5px] text-[#47505B] border-t border-[#E3E6E2] line-clamp-2">
+                                                {img.caption}
+                                            </p>
+                                        )}
                                     </button>
                                 ))}
                             </div>
@@ -221,18 +230,18 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                     )}
 
                     {/* CTA */}
-                    <div className="bg-[#0E1116] text-[#F7F8F6] p-8 md:p-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div className="bg-obsidian text-[#F7F8F6] p-8 md:p-12 flex flex-col md:flex-row md:items-center justify-between gap-6">
                         <div className="space-y-2 max-w-xl">
-                            <h2 className="font-display text-3xl">Facing a similar challenge?</h2>
+                            <h2 className="font-display text-3xl">{site.work_cta_title || 'Facing a similar challenge?'}</h2>
                             <p className="text-[15px] text-[#A1AAB5]">
-                                Let our consultants audit your current stack, brand, content, and acquisition funnel before prescribing a roadmap.
+                                {site.work_cta_subtitle || 'Let our consultants audit your current stack, brand, content, and acquisition funnel before prescribing a roadmap.'}
                             </p>
                         </div>
                         <Link
                             href="/audit"
-                            className="ndc-press inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-[#D9AC5B] shrink-0"
+                            className="ndc-press inline-flex items-center justify-center gap-2 bg-brass text-obsidian px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-brass-soft shrink-0"
                         >
-                            Book Strategy Audit
+                            {site.hero_cta_label || 'Book Strategy Audit'}
                             <ArrowUpRight className="w-4 h-4" />
                         </Link>
                     </div>
@@ -296,6 +305,7 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                                 width="1280"
                                 height="853"
                                 sizes="(min-width: 1024px) 1024px, 100vw"
+                                responsiveWidths={gallery[lightboxIdx].variants}
                                 priority
                                 pictureClassName="block w-full"
                                 className="w-full max-h-[75vh] object-contain mx-auto"
@@ -321,6 +331,11 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
                                 </>
                             )}
                         </div>
+                        {gallery[lightboxIdx].caption && (
+                            <p className="text-center text-[13.5px] text-[#D1D7DF] px-4">
+                                {gallery[lightboxIdx].caption}
+                            </p>
+                        )}
                     </div>
                 </div>
             )}

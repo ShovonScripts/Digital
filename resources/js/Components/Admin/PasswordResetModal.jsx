@@ -8,6 +8,7 @@ export default function PasswordResetModal({ targetUser, onClose }) {
         password_confirmation: '',
     });
     const [sendingLink, setSendingLink] = useState(false);
+    const [linkError, setLinkError] = useState('');
 
     useEffect(() => {
         const onKey = (e) => {
@@ -30,16 +31,19 @@ export default function PasswordResetModal({ targetUser, onClose }) {
 
     const handleSendLink = () => {
         if (!window.confirm(`Send a password recovery link email to ${targetUser.email}?`)) return;
+        setLinkError('');
         setSendingLink(true);
         router.post(
             `/admin/users/${targetUser.id}/send-reset-link`,
             {},
             {
                 preserveScroll: true,
-                onFinish: () => {
-                    setSendingLink(false);
-                    onClose();
+                onSuccess: () => onClose(),
+                onError: (errs) => {
+                    const firstKey = errs ? Object.keys(errs)[0] : null;
+                    setLinkError(firstKey ? String(errs[firstKey]) : 'Failed to dispatch recovery email.');
                 },
+                onFinish: () => setSendingLink(false),
             }
         );
     };
@@ -88,6 +92,7 @@ export default function PasswordResetModal({ targetUser, onClose }) {
                             <Mail className="w-3.5 h-3.5" />
                             {sendingLink ? 'Dispatching Email...' : 'Send Recovery Email'}
                         </button>
+                        {linkError && <p className="text-xs text-red-700">{linkError}</p>}
                     </div>
                 )}
 

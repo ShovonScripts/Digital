@@ -17,6 +17,8 @@ const PasswordResetModal = lazy(() => import('../../Components/Admin/PasswordRes
 const ROLE_BADGES = {
     super_admin: 'bg-[#12352C] text-[#F7F8F6] border-[#12352C]',
     consultant: 'bg-[#EEF3FB] text-[#1D4E89] border-[#C7D9F2]',
+    project_manager: 'bg-[#FDF7EB] text-[#8F641D] border-[#E8D0A0]',
+    finance: 'bg-[#EDF5F1] text-[#12352C] border-[#B7D4C6]',
     editor: 'bg-[#F7F8F6] text-[#47505B] border-[#D3D7D2]',
 };
 

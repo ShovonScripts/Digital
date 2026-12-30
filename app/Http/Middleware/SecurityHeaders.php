@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\SiteSetting;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 class SecurityHeaders
@@ -35,14 +36,16 @@ class SecurityHeaders
             $hasValidGa4 = $ga4Id !== '' && preg_match('/^G-[A-Z0-9]{4,20}$/', $ga4Id) === 1;
 
             $turnstileEnabled = filled(config('services.turnstile.site_key')) && filled(config('services.turnstile.secret_key'));
+            $nonce = Vite::cspNonce();
+            $nonceDirective = $nonce ? " 'nonce-{$nonce}'" : '';
 
-            $scriptSrc = "script-src 'self' 'unsafe-inline'"
+            $scriptSrc = "script-src 'self'{$nonceDirective}"
                 .($hasValidGa4 ? ' https://www.googletagmanager.com' : '')
                 .($turnstileEnabled ? ' https://challenges.cloudflare.com' : '');
             $connectSrc = "connect-src 'self'"
                 .($hasValidGa4 ? ' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com' : '')
                 .($turnstileEnabled ? ' https://challenges.cloudflare.com' : '');
-            $frameSrc = "frame-src 'self' https://www.youtube.com https://player.vimeo.com"
+            $frameSrc = "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com"
                 .($turnstileEnabled ? ' https://challenges.cloudflare.com' : '');
 
             $csp = implode('; ', [
@@ -51,6 +54,7 @@ class SecurityHeaders
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
                 "font-src 'self' data: https://fonts.gstatic.com",
                 "img-src 'self' data: blob: https:",
+                "media-src 'self' blob: https:",
                 $frameSrc,
                 $connectSrc,
                 "form-action 'self'",

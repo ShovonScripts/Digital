@@ -56,6 +56,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted Reverse Proxies
+    |--------------------------------------------------------------------------
+    |
+    | Leave null when exposed directly to the internet so X-Forwarded-For
+    | cannot be spoofed to bypass rate limits. Set to '*' only behind a
+    | reverse proxy/CDN (such as Cloudflare) that strips untrusted headers,
+    | or pass a comma-separated list of proxy IPs/CIDRs.
+    |
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

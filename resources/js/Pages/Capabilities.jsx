@@ -1,24 +1,34 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight, ArrowUpRight, Check } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
 
 export default function Capabilities({ services = [] }) {
+    const { props } = usePage();
+    const site = props.site || {};
+    const seoTitle = site.seo_capabilities_title || 'Capabilities | Nasir Digital Consultancy (NDC)';
+    const eyebrow = site.capabilities_hero_eyebrow || 'Five Integrated Capabilities';
+    const headline =
+        site.capabilities_hero_title || 'Every strategic, creative, technical, and marketing capability under one roof.';
+    const subcopy =
+        site.capabilities_hero_subtitle ||
+        'Engage one specialist team for a targeted mandate or combine all five disciplines into a single managed growth program governed by senior consultants.';
+
     return (
         <SiteLayout headerTone="light">
-            <Head title="Capabilities | Nasir Digital Consultancy (NDC)" />
+            <Head title={seoTitle} />
 
-            <section className="bg-[#0E1116] text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
+            <section className="bg-obsidian text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
                 <div className="ndc-container space-y-6">
-                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                        Five Integrated Capabilities
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brass">
+                        {eyebrow}
                     </p>
                     <h1 className="font-display text-4xl sm:text-5xl md:text-[56px] leading-[1.06] tracking-[-0.02em] max-w-4xl">
-                        Every strategic, creative, technical, and marketing capability under one roof.
+                        {headline}
                     </h1>
                     <p className="text-[17px] leading-relaxed text-[#A1AAB5] max-w-2xl">
-                        Engage one specialist team for a targeted mandate or combine all five disciplines into a single managed growth program governed by senior consultants.
+                        {subcopy}
                     </p>
 
                     <div className="pt-6 flex flex-wrap gap-3">

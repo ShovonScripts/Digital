@@ -113,6 +113,11 @@ class CompressResponse
             return false;
         }
 
+        // Skip compressing authenticated responses to mitigate BREACH side-channel risk on CSRF/session data.
+        if ($request->user() !== null) {
+            return false;
+        }
+
         $contentType = strtolower((string) $response->headers->get('Content-Type', ''));
         foreach (self::COMPRESSIBLE_PREFIXES as $prefix) {
             if (str_starts_with($contentType, $prefix)) {

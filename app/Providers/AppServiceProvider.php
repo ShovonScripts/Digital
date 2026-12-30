@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,12 +26,40 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::preventLazyLoading(! app()->isProduction());
 
+        $this->configureTrustedProxies();
+
         if (app()->isProduction()) {
             URL::forceScheme('https');
         }
 
         $this->configureRateLimiters();
         $this->configureSlowQueryLogging();
+    }
+
+    private function configureTrustedProxies(): void
+    {
+        $configured = config('app.trusted_proxies');
+        if (! is_string($configured)) {
+            TrustProxies::at(is_array($configured) ? $configured : []);
+
+            return;
+        }
+
+        $trimmed = trim($configured);
+        if ($trimmed === '') {
+            TrustProxies::at([]);
+
+            return;
+        }
+
+        if ($trimmed === '*') {
+            TrustProxies::at('*');
+
+            return;
+        }
+
+        $proxies = array_values(array_filter(array_map('trim', explode(',', $trimmed))));
+        TrustProxies::at($proxies);
     }
 
     private function configureSlowQueryLogging(): void
@@ -60,7 +89,8 @@ class AppServiceProvider extends ServiceProvider
         $blockedResponse = static function (string $limiter, string $message) {
             return static function (Request $request, array $headers) use ($limiter, $message) {
                 $user = $request->user();
-                $rawEmail = Str::lower(trim((string) $request->input('email', '')));
+                $emailInput = $request->input('email', '');
+                $rawEmail = is_string($emailInput) ? Str::lower(trim($emailInput)) : '';
 
                 Log::warning('abuse.rate_limited', [
                     'limiter' => $limiter,
@@ -79,6 +109,10 @@ class AppServiceProvider extends ServiceProvider
                         'message' => $message,
                         'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                     ], 429, $headers);
+                }
+
+                if ($request->isMethod('GET') && ! $request->header('X-Inertia')) {
+                    return response()->view('errors.429', ['message' => $message], 429, $headers);
                 }
 
                 return response($message, 429, $headers);
@@ -102,7 +136,8 @@ class AppServiceProvider extends ServiceProvider
         // Strategy Audit intake form (layered per-IP burst, hourly cap, and per-email cap)
         RateLimiter::for('audit-submit', static function (Request $request) use ($blockedResponse) {
             $ip = (string) $request->ip();
-            $email = Str::lower(trim((string) $request->input('email', '')));
+            $emailInput = $request->input('email', '');
+            $email = is_string($emailInput) ? Str::lower(trim($emailInput)) : '';
             $handler = $blockedResponse('audit-submit', 'Too many consultation submissions. Please wait a moment before trying again.');
 
             $limits = [
@@ -127,7 +162,8 @@ class AppServiceProvider extends ServiceProvider
         // Password recovery & reset routes
         RateLimiter::for('auth-password-reset', static function (Request $request) use ($blockedResponse) {
             $ip = (string) $request->ip();
-            $email = Str::lower(trim((string) $request->input('email', '')));
+            $emailInput = $request->input('email', '');
+            $email = is_string($emailInput) ? Str::lower(trim($emailInput)) : '';
             $handler = $blockedResponse('auth-password-reset', 'Too many password recovery attempts. Please wait before trying again.');
 
             $limits = [

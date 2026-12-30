@@ -55,8 +55,15 @@ class ConsultationReceivedAdminMail extends Mailable implements ShouldBeUnique, 
 
     public function envelope(): Envelope
     {
+        $template = $this->site['email_admin_subject'] ?? '[NDC Lead {{reference_code}}] {{company_name}} — Strategy Audit Brief';
+        $subject = strtr($template, [
+            '{{reference_code}}' => (string) $this->lead->reference_code,
+            '{{company_name}}' => (string) $this->lead->company_name,
+            '{{short_name}}' => (string) ($this->site['short_name'] ?? 'Nasir Digital Consultancy'),
+        ]);
+
         return new Envelope(
-            subject: "[NDC Lead {$this->lead->reference_code}] {$this->lead->company_name} — Strategy Audit Brief",
+            subject: $subject,
             replyTo: [$this->lead->email],
         );
     }

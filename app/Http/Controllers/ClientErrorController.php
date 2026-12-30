@@ -31,10 +31,11 @@ class ClientErrorController extends Controller
             'stack' => ['nullable', 'string', 'max:1500'],
         ]);
 
-        // Strip any query string or fragment so tokens/emails in URLs are never logged.
+        // Strip any query string or fragment and redact reset-password path tokens so secrets are never logged.
         $rawPath = (string) ($validated['path'] ?? '/');
         $cleanPath = (string) (parse_url($rawPath, PHP_URL_PATH) ?: '/');
-        $cleanPath = Str::limit('/'.ltrim($cleanPath, '/'), 200, '');
+        $cleanPath = $this->sanitize('/'.ltrim($cleanPath, '/'));
+        $cleanPath = Str::limit($cleanPath, 200, '');
 
         $level = in_array($validated['source'], ['react_boundary', 'window_error'], true)
             ? 'error'
@@ -65,9 +66,10 @@ class ClientErrorController extends Controller
 
     private function sanitize(string $value): string
     {
-        // Strip email addresses and query-string secrets from client error messages/stacks
+        // Strip email addresses, query-string secrets, and reset-password path tokens from client error telemetry
         $clean = preg_replace('/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/', '[email]', $value) ?? $value;
         $clean = preg_replace('/([?&](?:token|key|secret|signature|api_key|password|access_token)=)[^&\s"\']+/i', '$1[REDACTED]', $clean) ?? $clean;
+        $clean = preg_replace('#(/reset-password/)[^/?&\s"\']+#i', '$1[REDACTED]', $clean) ?? $clean;
 
         return $clean;
     }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CaseStudyController;
 use App\Http\Controllers\Admin\ClientController;
+use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\LeadController;
@@ -133,6 +134,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware('role:super_admin,editor')->group(function () {
             Route::get('/work', [CaseStudyController::class, 'index'])->name('work.index');
             Route::post('/work', [CaseStudyController::class, 'store'])->name('work.store');
+            Route::post('/work/categories', [CaseStudyController::class, 'storeCategory'])->name('work.categories.store');
+            Route::patch('/work/categories/{category}', [CaseStudyController::class, 'updateCategory'])->name('work.categories.update');
+            Route::delete('/work/categories/{category}', [CaseStudyController::class, 'destroyCategory'])->name('work.categories.destroy');
             Route::post('/work/{caseStudy}', [CaseStudyController::class, 'update'])->name('work.update');
             Route::delete('/work/{caseStudy}', [CaseStudyController::class, 'destroy'])->name('work.destroy');
             Route::post('/work/{id}/restore', [CaseStudyController::class, 'restore'])->name('work.restore');
@@ -141,12 +145,25 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::delete('/work/{caseStudy}/images/{image}', [CaseStudyController::class, 'destroyGalleryImage'])->name('work.images.destroy');
 
             Route::get('/capabilities', [ServiceController::class, 'index'])->name('services.index');
-            Route::patch('/capabilities/{service}', [ServiceController::class, 'update'])->name('services.update');
+            Route::post('/capabilities', [ServiceController::class, 'store'])->name('services.store');
+            Route::match(['patch', 'post'], '/capabilities/{service}', [ServiceController::class, 'update'])->name('services.update');
+            Route::delete('/capabilities/{service}', [ServiceController::class, 'destroy'])->name('services.destroy');
 
             Route::get('/faqs', [FaqController::class, 'index'])->name('faqs.index');
             Route::post('/faqs', [FaqController::class, 'store'])->name('faqs.store');
             Route::patch('/faqs/{faq}', [FaqController::class, 'update'])->name('faqs.update');
             Route::delete('/faqs/{faq}', [FaqController::class, 'destroy'])->name('faqs.destroy');
+
+            Route::get('/content', [ContentController::class, 'index'])->name('content.index');
+            Route::post('/content/legal', [ContentController::class, 'storeLegalPage'])->name('content.legal.store');
+            Route::patch('/content/legal/{legalPage}', [ContentController::class, 'updateLegalPage'])->name('content.legal.update');
+            Route::delete('/content/legal/{legalPage}', [ContentController::class, 'destroyLegalPage'])->name('content.legal.destroy');
+            Route::post('/content/process', [ContentController::class, 'storeProcessStage'])->name('content.process.store');
+            Route::patch('/content/process/{processStage}', [ContentController::class, 'updateProcessStage'])->name('content.process.update');
+            Route::delete('/content/process/{processStage}', [ContentController::class, 'destroyProcessStage'])->name('content.process.destroy');
+            Route::post('/content/models', [ContentController::class, 'storeEngagementModel'])->name('content.models.store');
+            Route::patch('/content/models/{engagementModel}', [ContentController::class, 'updateEngagementModel'])->name('content.models.update');
+            Route::delete('/content/models/{engagementModel}', [ContentController::class, 'destroyEngagementModel'])->name('content.models.destroy');
 
             Route::get('/testimonials', [TestimonialController::class, 'index'])->name('testimonials.index');
             Route::post('/testimonials', [TestimonialController::class, 'store'])->name('testimonials.store');
@@ -178,7 +195,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
             Route::patch('/settings', [SettingController::class, 'update'])->name('settings.update');
+            Route::post('/settings/media', [SettingController::class, 'uploadMedia'])->name('settings.media.upload');
+            Route::delete('/settings/media', [SettingController::class, 'removeMedia'])->name('settings.media.remove');
+            Route::patch('/settings/telegram', [SettingController::class, 'updateTelegram'])->name('settings.telegram.update');
+            Route::post('/settings/telegram/test', [SettingController::class, 'testTelegram'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('settings.telegram.test');
+            Route::post('/settings/telegram/daily-report', [SettingController::class, 'sendTelegramDailyReport'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('settings.telegram.daily_report');
             Route::get('/activity', [ActivityController::class, 'index'])->name('activity.index');
+            Route::get('/health', [HealthController::class, 'page'])->name('health.index');
             Route::get('/system-health', [HealthController::class, 'diagnostics'])->name('system_health');
         });
     });

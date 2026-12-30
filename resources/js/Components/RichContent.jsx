@@ -6,6 +6,9 @@ function isSafeHref(url) {
     if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
     try {
         const parsed = new URL(trimmed);
+        if (parsed.protocol === 'mailto:') {
+            return /^mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/i.test(trimmed);
+        }
         return parsed.protocol === 'http:' || parsed.protocol === 'https:';
     } catch {
         return false;

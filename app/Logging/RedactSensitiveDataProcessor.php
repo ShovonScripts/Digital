@@ -74,8 +74,23 @@ class RedactSensitiveDataProcessor implements ProcessorInterface
             $value
         ) ?? $value;
 
-        // Redact Bearer tokens if inadvertently embedded in messages
+        // Redact Bearer and Basic authorization credentials if inadvertently embedded in messages
         $scrubbed = preg_replace('/\bBearer\s+[A-Za-z0-9\-._~+\/=]+/i', 'Bearer [REDACTED]', $scrubbed) ?? $scrubbed;
+        $scrubbed = preg_replace('/\bBasic\s+[A-Za-z0-9+\/=]+/i', 'Basic [REDACTED]', $scrubbed) ?? $scrubbed;
+
+        // Redact password reset tokens embedded in URL path segments
+        $scrubbed = preg_replace(
+            '#(/reset-password/)[^/?&\s"\']+#i',
+            '$1[REDACTED]',
+            $scrubbed
+        ) ?? $scrubbed;
+
+        // Redact Telegram BotFather tokens (e.g. /bot123456:AAH.../sendMessage)
+        $scrubbed = preg_replace(
+            '/\bbot\d{6,15}:[A-Za-z0-9_-]{20,}/',
+            'bot[REDACTED]',
+            $scrubbed
+        ) ?? $scrubbed;
 
         return Str::limit($scrubbed, self::MAX_STRING_LENGTH, '...[truncated]');
     }

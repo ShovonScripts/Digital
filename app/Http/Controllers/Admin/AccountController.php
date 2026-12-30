@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceSessionValidity;
 use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,6 +97,7 @@ class AccountController extends Controller
             // Safely continue if driver does not require rehash logout
         }
 
+        EnforceSessionValidity::syncCurrentSession($request, $user->fresh());
         $request->session()->regenerate();
         AuditLog::record('account.password_changed', $user);
 

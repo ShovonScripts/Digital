@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Trash2, Edit3, X, RotateCcw, Images } from 'lucide-react';
+import { Plus, Trash2, Edit3, X, RotateCcw, Images, FolderPlus, Save } from 'lucide-react';
 import AdminLayout from './AdminLayout';
 import OptimizedImage from '../../Components/OptimizedImage';
 import OptimisticNotice from '../../Components/OptimisticNotice';
@@ -29,6 +29,7 @@ const EMPTY_FORM = {
     metrics: [{ label: '', value: '' }],
     thumbnail_path: '/images/ndc/work-brand-system.webp',
     thumbnail: null,
+    gallery_uploads: [],
     video_url: '',
     seo_title: '',
     seo_description: '',
@@ -37,9 +38,189 @@ const EMPTY_FORM = {
     sort_order: 10,
 };
 
-export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTrashed = false }) {
+function WorkCategoryManager({ categories = [], onClose }) {
+    const createForm = useForm({ name: '', short_label: '', slug: '', description: '', sort_order: categories.length + 1 });
+    const [editingCat, setEditingCat] = useState(null);
+    const editForm = useForm({ name: '', short_label: '', description: '', sort_order: 1 });
+
+    const submitCreate = (e) => {
+        e.preventDefault();
+        createForm.post('/admin/work/categories', {
+            preserveScroll: true,
+            onSuccess: () => createForm.reset(),
+        });
+    };
+
+    const startEdit = (cat) => {
+        setEditingCat(cat.id);
+        editForm.setData({
+            name: cat.name || '',
+            short_label: cat.short_label || '',
+            description: cat.description || '',
+            sort_order: cat.sort_order ?? 0,
+        });
+        editForm.clearErrors();
+    };
+
+    const submitEdit = (e) => {
+        e.preventDefault();
+        editForm.patch(`/admin/work/categories/${editingCat}`, {
+            preserveScroll: true,
+            onSuccess: () => setEditingCat(null),
+        });
+    };
+
+    const deleteCat = (cat) => {
+        if (!window.confirm(`Delete work category "${cat.name}"?`)) return;
+        router.delete(`/admin/work/categories/${cat.id}`, { preserveScroll: true });
+    };
+
+    return (
+        <div className="bg-white border border-[#E3E6E2] p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-[#E3E6E2] pb-3">
+                <div>
+                    <h2 className="font-display text-xl text-[#0E1116]">Work Portfolio Categories</h2>
+                    <p className="text-[12.5px] text-[#5B6470]">Powers the category dropdown and filter buttons on the Homepage and /work archive.</p>
+                </div>
+                <button type="button" onClick={onClose} className="text-[#47505B] hover:text-[#0E1116] cursor-pointer">
+                    <X className="w-4 h-4" />
+                </button>
+            </div>
+
+            <form onSubmit={submitCreate} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-3 space-y-1">
+                    <label className="text-[11px] font-semibold">Category Name *</label>
+                    <input
+                        type="text"
+                        required
+                        placeholder="e.g. AI Automation"
+                        value={createForm.data.name}
+                        onChange={(e) => createForm.setData('name', e.target.value)}
+                        className="w-full h-9 px-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
+                    />
+                </div>
+                <div className="sm:col-span-2 space-y-1">
+                    <label className="text-[11px] font-semibold">Short Label</label>
+                    <input
+                        type="text"
+                        placeholder="e.g. AI Systems"
+                        value={createForm.data.short_label}
+                        onChange={(e) => createForm.setData('short_label', e.target.value)}
+                        className="w-full h-9 px-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
+                    />
+                </div>
+                <div className="sm:col-span-2 space-y-1">
+                    <label className="text-[11px] font-semibold">Slug (optional)</label>
+                    <input
+                        type="text"
+                        placeholder="ai-automation"
+                        value={createForm.data.slug}
+                        onChange={(e) => createForm.setData('slug', e.target.value)}
+                        className="w-full h-9 px-3 border border-[#E3E6E2] rounded-[2px] text-[12px] font-mono"
+                    />
+                </div>
+                <div className="sm:col-span-1 space-y-1">
+                    <label className="text-[11px] font-semibold">Order</label>
+                    <input
+                        type="number"
+                        min={0}
+                        value={createForm.data.sort_order}
+                        onChange={(e) => createForm.setData('sort_order', Number(e.target.value))}
+                        className="w-full h-9 px-2 border border-[#E3E6E2] rounded-[2px] text-[13px]"
+                    />
+                </div>
+                <div className="sm:col-span-2 space-y-1">
+                    <label className="text-[11px] font-semibold">Description</label>
+                    <input
+                        type="text"
+                        value={createForm.data.description}
+                        onChange={(e) => createForm.setData('description', e.target.value)}
+                        className="w-full h-9 px-3 border border-[#E3E6E2] rounded-[2px] text-[13px]"
+                    />
+                </div>
+                <div className="sm:col-span-2">
+                    <button
+                        type="submit"
+                        disabled={createForm.processing}
+                        className="w-full h-9 inline-flex items-center justify-center gap-1.5 bg-[#12352C] text-white text-[12.5px] font-semibold rounded-[2px] cursor-pointer"
+                    >
+                        <Plus className="w-3.5 h-3.5" /> Add
+                    </button>
+                </div>
+            </form>
+            {(createForm.errors.name || createForm.errors.slug) && (
+                <p className="text-xs text-[#7A231E]">{createForm.errors.name || createForm.errors.slug}</p>
+            )}
+
+            <div className="divide-y divide-[#ECEEEB] border-t border-[#ECEEEB]">
+                {categories.map((cat) =>
+                    editingCat === cat.id ? (
+                        <form key={cat.id} onSubmit={submitEdit} className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                            <input
+                                type="text"
+                                required
+                                value={editForm.data.name}
+                                onChange={(e) => editForm.setData('name', e.target.value)}
+                                className="sm:col-span-3 h-9 px-2 border border-[#12352C] rounded-[2px] text-[13px]"
+                            />
+                            <input
+                                type="text"
+                                placeholder="Short label"
+                                value={editForm.data.short_label}
+                                onChange={(e) => editForm.setData('short_label', e.target.value)}
+                                className="sm:col-span-2 h-9 px-2 border border-[#12352C] rounded-[2px] text-[13px]"
+                            />
+                            <input
+                                type="text"
+                                placeholder="Description"
+                                value={editForm.data.description}
+                                onChange={(e) => editForm.setData('description', e.target.value)}
+                                className="sm:col-span-3 h-9 px-2 border border-[#12352C] rounded-[2px] text-[13px]"
+                            />
+                            <input
+                                type="number"
+                                min={0}
+                                value={editForm.data.sort_order}
+                                onChange={(e) => editForm.setData('sort_order', Number(e.target.value))}
+                                className="sm:col-span-1 h-9 px-2 border border-[#12352C] rounded-[2px] text-[13px]"
+                            />
+                            <div className="sm:col-span-3 flex gap-2 justify-end">
+                                <button type="submit" disabled={editForm.processing} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#12352C] text-white text-[12px] font-semibold rounded-[2px] cursor-pointer">
+                                    <Save className="w-3 h-3" /> Save
+                                </button>
+                                <button type="button" onClick={() => setEditingCat(null)} className="px-3 py-1.5 border border-[#E3E6E2] text-[12px] rounded-[2px] cursor-pointer">
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    ) : (
+                        <div key={cat.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-[#0E1116]">{cat.name}</span>
+                                <span className="font-mono text-[11px] text-[#5B6470]">({cat.slug})</span>
+                                {cat.short_label && <span className="text-[11px] text-[#12352C] bg-[#EDF5F1] px-2 py-0.5 rounded-[2px]">{cat.short_label}</span>}
+                                <span className="text-[11px] text-[#8C96A3]">Order {cat.sort_order}</span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <button type="button" onClick={() => startEdit(cat)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#12352C] hover:underline cursor-pointer">
+                                    <Edit3 className="w-3.5 h-3.5" /> Edit
+                                </button>
+                                <button type="button" onClick={() => deleteCat(cat)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#7A231E] hover:underline cursor-pointer">
+                                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                                </button>
+                            </div>
+                        </div>
+                    )
+                )}
+            </div>
+        </div>
+    );
+}
+
+export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTrashed = false, staticThumbnails = [], workCategories = [] }) {
     const [editingId, setEditingId] = useState(null);
     const [showForm, setShowForm] = useState(false);
+    const [showCategories, setShowCategories] = useState(false);
     const [galleryTarget, setGalleryTarget] = useState(null);
     const [localTrashedCount, setLocalTrashedCount] = useState(trashedCount);
     const [notice, setNotice] = useState(null);
@@ -53,7 +234,10 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
 
     const openCreate = () => {
         setEditingId(null);
-        reset();
+        setData({
+            ...EMPTY_FORM,
+            category: workCategories[0]?.slug || 'consultancy',
+        });
         setShowForm(true);
     };
 
@@ -76,6 +260,7 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
             metrics: item.metrics && item.metrics.length > 0 ? item.metrics : [{ label: '', value: '' }],
             thumbnail_path: item.thumbnail_path || '/images/ndc/work-brand-system.webp',
             thumbnail: null,
+            gallery_uploads: [],
             video_url: item.video_url || '',
             seo_title: item.seo_title || '',
             seo_description: item.seo_description || '',
@@ -234,16 +419,30 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                 </div>
 
                 {!showTrashed && (
-                    <button
-                        type="button"
-                        onClick={openCreate}
-                        className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-5 py-2.5 rounded-[2px] text-[13px] font-semibold hover:bg-[#0D2821] cursor-pointer"
-                    >
-                        <Plus className="w-4 h-4" />
-                        Add Case Blueprint
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => setShowCategories((v) => !v)}
+                            className="ndc-press inline-flex items-center gap-2 border border-[#E3E6E2] bg-white text-[#0E1116] px-4 py-2.5 rounded-[2px] text-[13px] font-semibold hover:border-[#12352C] cursor-pointer"
+                        >
+                            <FolderPlus className="w-4 h-4 text-[#C6923A]" />
+                            Categories ({workCategories.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={openCreate}
+                            className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-5 py-2.5 rounded-[2px] text-[13px] font-semibold hover:bg-[#0D2821] cursor-pointer"
+                        >
+                            <Plus className="w-4 h-4" />
+                            Add Case Blueprint
+                        </button>
+                    </div>
                 )}
             </div>
+
+            {showCategories && !showTrashed && (
+                <WorkCategoryManager categories={workCategories} onClose={() => setShowCategories(false)} />
+            )}
 
             <OptimisticNotice notice={notice} onDismiss={() => setNotice(null)} />
 
@@ -265,7 +464,15 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                         </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {Object.keys(errors).length > 0 && (
+                        <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-4 py-3 text-[13px] space-y-1">
+                            {Object.values(errors).map((msg, i) => (
+                                <p key={i}>{msg}</p>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div className="space-y-1.5">
                             <label className="block text-[12px] font-semibold text-[#0E1116]">Title *</label>
                             <input
@@ -276,6 +483,17 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                                 className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
                             />
                             {errors.title && <p className="text-xs text-red-700">{errors.title}</p>}
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="block text-[12px] font-semibold text-[#0E1116]">URL Slug (optional)</label>
+                            <input
+                                type="text"
+                                placeholder="auto-generated-from-title"
+                                value={data.slug}
+                                onChange={(e) => setData('slug', e.target.value)}
+                                className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[13px] font-mono"
+                            />
+                            {errors.slug && <p className="text-xs text-red-700">{errors.slug}</p>}
                         </div>
                         <div className="space-y-1.5">
                             <label className="block text-[12px] font-semibold text-[#0E1116]">Client Sector *</label>
@@ -317,11 +535,20 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                                 onChange={(e) => setData('category', e.target.value)}
                                 className="w-full h-10 px-3 border border-[#E3E6E2] rounded-[2px] text-[14px]"
                             >
-                                <option value="consultancy">Consultancy</option>
-                                <option value="video">Video</option>
-                                <option value="graphics">Brand / Graphics</option>
-                                <option value="development">Web / App Dev</option>
-                                <option value="marketing">Marketing</option>
+                                {(workCategories.length > 0
+                                    ? workCategories
+                                    : [
+                                          { slug: 'consultancy', name: 'Consultancy' },
+                                          { slug: 'video', name: 'Video' },
+                                          { slug: 'graphics', name: 'Brand / Graphics' },
+                                          { slug: 'development', name: 'Web / App Dev' },
+                                          { slug: 'marketing', name: 'Marketing' },
+                                      ]
+                                ).map((cat) => (
+                                    <option key={cat.slug} value={cat.slug}>
+                                        {cat.name}
+                                    </option>
+                                ))}
                             </select>
                         </div>
                     </div>
@@ -459,7 +686,7 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                             <label className="block text-[12px] font-semibold text-[#0E1116]">
-                                Cover Thumbnail (auto-optimized to WebP, max 4MB)
+                                Cover Thumbnail Upload (auto-optimized to WebP, max 4MB)
                             </label>
                             <input
                                 type="file"
@@ -482,6 +709,57 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                             />
                             {errors.video_url && <p className="text-xs text-red-700">{errors.video_url}</p>}
                         </div>
+                    </div>
+
+                    {staticThumbnails.length > 0 && (
+                        <div className="space-y-2">
+                            <label className="block text-[12px] font-semibold text-[#0E1116]">
+                                Or Select Built-In Cover Asset (used when no file is uploaded)
+                            </label>
+                            <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                                {staticThumbnails.map((assetPath) => {
+                                    const active = !data.thumbnail && data.thumbnail_path === assetPath;
+                                    const label = assetPath.split('/').pop()?.replace('.webp', '') || assetPath;
+                                    return (
+                                        <button
+                                            key={assetPath}
+                                            type="button"
+                                            title={label}
+                                            aria-pressed={active}
+                                            onClick={() => {
+                                                setData((prev) => ({
+                                                    ...prev,
+                                                    thumbnail_path: assetPath,
+                                                    thumbnail: null,
+                                                }));
+                                            }}
+                                            className={`border-2 overflow-hidden rounded-[2px] cursor-pointer transition-colors ${
+                                                active ? 'border-[#12352C] ring-1 ring-[#C6923A]' : 'border-[#E3E6E2] hover:border-[#47505B]'
+                                            }`}
+                                        >
+                                            <img src={assetPath} alt={label} className="w-full aspect-[3/2] object-cover" />
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                        <label className="block text-[12px] font-semibold text-[#0E1116]">
+                            {editingId ? 'Add Gallery Images (optional, up to 10)' : 'Initial Gallery Images (optional, up to 10)'}
+                        </label>
+                        <input
+                            type="file"
+                            multiple
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={(e) => setData('gallery_uploads', Array.from(e.target.files || []))}
+                            className="w-full text-[13px]"
+                        />
+                        {data.gallery_uploads.length > 0 && (
+                            <p className="text-[12px] text-[#47505B]">{data.gallery_uploads.length} image(s) queued for upload.</p>
+                        )}
+                        {errors.gallery_uploads && <p className="text-xs text-red-700">{errors.gallery_uploads}</p>}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E3E6E2]">

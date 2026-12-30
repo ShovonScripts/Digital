@@ -1,5 +1,5 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, ArrowUpRight, Calendar, Clock, Tag, User } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
@@ -13,6 +13,8 @@ function formatDate(dateString) {
 }
 
 export default function InsightShow({ post, related = [] }) {
+    const { props } = usePage();
+    const site = props.site || {};
     const tags = Array.isArray(post.tags) ? post.tags : [];
 
     return (
@@ -93,6 +95,7 @@ export default function InsightShow({ post, related = [] }) {
                                 width="1400"
                                 height="788"
                                 sizes="(min-width: 1024px) 896px, 100vw"
+                                responsiveWidths={post.featured_image_variants}
                                 priority
                                 pictureClassName="block w-full"
                                 className="w-full max-h-[520px] object-cover"
@@ -125,23 +128,23 @@ export default function InsightShow({ post, related = [] }) {
                     )}
 
                     {/* Strategy Audit Callout */}
-                    <div className="mt-14 bg-[#0E1116] text-[#F7F8F6] p-8 md:p-10 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div className="mt-14 bg-obsidian text-[#F7F8F6] p-8 md:p-10 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
                         <div className="space-y-2 max-w-xl">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C6923A]">
-                                Executive Strategy Audit
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brass">
+                                {site.insights_callout_eyebrow || 'Executive Strategy Audit'}
                             </p>
                             <h2 className="font-display text-2xl md:text-3xl leading-snug">
-                                Want a senior diagnosis tailored to your commercial roadmap?
+                                {site.insights_callout_title || 'Want a senior diagnosis tailored to your commercial roadmap?'}
                             </h2>
                             <p className="text-[14.5px] text-[#A1AAB5]">
-                                Speak directly with our consultancy team covering strategy, video, brand systems, engineering, and acquisition.
+                                {site.insights_callout_subtitle || 'Speak directly with our consultancy team covering strategy, video, brand systems, engineering, and acquisition.'}
                             </p>
                         </div>
                         <Link
                             href="/audit"
-                            className="ndc-press inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-[#C6923A] text-[#0E1116] font-semibold text-[14px] rounded-[2px] shrink-0"
+                            className="ndc-press inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-brass text-obsidian font-semibold text-[14px] rounded-[2px] shrink-0"
                         >
-                            Book Strategy Audit
+                            {site.hero_cta_label || 'Book Strategy Audit'}
                             <ArrowUpRight className="w-4 h-4" />
                         </Link>
                     </div>

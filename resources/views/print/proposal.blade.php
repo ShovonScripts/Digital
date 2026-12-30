@@ -100,6 +100,10 @@
             color: #12352C;
         }
         .pre-wrap { white-space: pre-line; }
+        .scope-md h1, .scope-md h2, .scope-md h3 { font-family: Georgia, serif; margin: 14px 0 6px; border: none; padding: 0; font-size: 15px; color: #0E1116; }
+        .scope-md p { margin: 6px 0; }
+        .scope-md ul, .scope-md ol { margin: 6px 0 10px 20px; padding: 0; }
+        .scope-md li { margin: 3px 0; }
         .footer {
             margin-top: 36px;
             padding-top: 14px;
@@ -117,7 +121,7 @@
 <body>
     <div class="toolbar">
         <span class="muted">Executive Proposal Print View · {{ $proposal->proposal_number }} (v{{ $proposal->version }})</span>
-        <button type="button" class="btn" onclick="window.print()">Print / Save as PDF</button>
+        <button type="button" id="ndc-print-btn" class="btn">Print / Save as PDF</button>
     </div>
 
     <div class="sheet">
@@ -170,7 +174,7 @@
 
         @if($proposal->scope_markdown)
             <h2>Scope of Work &amp; Deliverables</h2>
-            <div class="pre-wrap">{{ $proposal->scope_markdown }}</div>
+            <div class="scope-md">{!! \Illuminate\Support\Str::markdown($proposal->scope_markdown, ['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}</div>
         @endif
 
         <h2>Commercial Investment Breakdown</h2>
@@ -232,5 +236,10 @@
             {{ $site['company_name'] ?? 'NASIR DIGITAL CONSULTANCY LIMITED' }} · Registered in England &amp; Wales (Company No. {{ $site['company_number'] ?? '15349586' }}) · {{ $site['office_address'] ?? '' }}
         </div>
     </div>
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
+        document.getElementById('ndc-print-btn')?.addEventListener('click', function () {
+            window.print();
+        });
+    </script>
 </body>
 </html>

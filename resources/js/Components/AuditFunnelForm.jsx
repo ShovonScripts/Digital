@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, MessageSquare } from 'lucide-react';
 
-const DISCIPLINES = [
+const DEFAULT_DISCIPLINES = [
     'Strategic Business Consultancy',
     'Video Production & Post-Production',
     'Graphic Design & Brand Systems',
@@ -10,14 +10,14 @@ const DISCIPLINES = [
     'Full-Funnel Digital Marketing',
 ];
 
-const BUSINESS_STAGES = [
+const DEFAULT_BUSINESS_STAGES = [
     'New Venture / Pre-Launch',
     'Growing SMB (Team 2–15)',
     'Established Business (Team 15–100)',
     'Multi-Branch / Enterprise',
 ];
 
-const BUDGET_TIERS = [
+const DEFAULT_BUDGET_TIERS = [
     'Under £2,500 (Targeted Audit / Sprint)',
     '£2,500 – £7,500',
     '£7,500 – £20,000',
@@ -25,54 +25,93 @@ const BUDGET_TIERS = [
     'Advise after diagnostic call',
 ];
 
-const TIMELINES = [
+const DEFAULT_TIMELINES = [
     'Immediate (Next 2 weeks)',
     'Within 30 days',
     'This quarter (60–90 days)',
     'Exploratory planning',
 ];
 
-const MODEL_DEFAULTS = {
+const DEFAULT_MODEL_PRESETS = {
     'Diagnostic Sprint': {
         disciplines: ['Strategic Business Consultancy'],
-        budget: BUDGET_TIERS[0],
-        timeline: TIMELINES[0],
+        budget: DEFAULT_BUDGET_TIERS[0],
+        timeline: DEFAULT_TIMELINES[0],
     },
     'Flagship Build': {
         disciplines: ['Graphic Design & Brand Systems', 'Web & Mobile App Engineering'],
-        budget: BUDGET_TIERS[2],
-        timeline: TIMELINES[1],
+        budget: DEFAULT_BUDGET_TIERS[2],
+        timeline: DEFAULT_TIMELINES[1],
     },
     'Integrated Growth Partner': {
-        disciplines: [
-            'Strategic Business Consultancy',
-            'Video Production & Post-Production',
-            'Graphic Design & Brand Systems',
-            'Web & Mobile App Engineering',
-            'Full-Funnel Digital Marketing',
-        ],
-        budget: BUDGET_TIERS[3],
-        timeline: TIMELINES[1],
+        disciplines: DEFAULT_DISCIPLINES,
+        budget: DEFAULT_BUDGET_TIERS[3],
+        timeline: DEFAULT_TIMELINES[1],
     },
 };
 
-export default function AuditFunnelForm({ preselectedService = '', preselectedModel = '' }) {
+function parseOptionLines(raw, fallback) {
+    if (typeof raw !== 'string' || raw.trim() === '') return fallback;
+    const lines = raw.split('\n').map((s) => s.trim()).filter(Boolean);
+    return lines.length > 0 ? lines : fallback;
+}
+
+export default function AuditFunnelForm({ services = [], engagementModels = [], preselectedService = '', preselectedModel = '' }) {
     const { props } = usePage();
     const flash = props.flash || {};
     const site = props.site || {};
+    const turnstileSiteKey = props.turnstileSiteKey || null;
     const whatsappLink = site.whatsapp_link || 'https://wa.me/447449728800';
 
-    const modelPreset = MODEL_DEFAULTS[preselectedModel] || null;
-    const initialDisciplines =
-        preselectedService && DISCIPLINES.includes(preselectedService)
-            ? [preselectedService]
-            : modelPreset
-              ? modelPreset.disciplines
-              : ['Strategic Business Consultancy'];
+    const DISCIPLINES =
+        Array.isArray(services) && services.length > 0
+            ? services.map((s) => s.title).filter(Boolean)
+            : DEFAULT_DISCIPLINES;
+
+    const BUSINESS_STAGES = parseOptionLines(site.audit_business_stages, DEFAULT_BUSINESS_STAGES);
+    const BUDGET_TIERS = parseOptionLines(site.audit_budget_tiers, DEFAULT_BUDGET_TIERS);
+    const TIMELINES = parseOptionLines(site.audit_timelines, DEFAULT_TIMELINES);
+
+    const dbModel =
+        preselectedModel && Array.isArray(engagementModels)
+            ? engagementModels.find((m) => m.name === preselectedModel)
+            : null;
+    const modelPreset = dbModel
+        ? {
+              disciplines: Array.isArray(dbModel.default_disciplines) ? dbModel.default_disciplines : [],
+              budget: dbModel.default_budget_tier || BUDGET_TIERS[1] || BUDGET_TIERS[0],
+              timeline: dbModel.default_timeline || TIMELINES[1] || TIMELINES[0],
+          }
+        : DEFAULT_MODEL_PRESETS[preselectedModel] || null;
+
+    const matchedPreselect = preselectedService
+        ? DISCIPLINES.find((d) => d === preselectedService) ||
+          services.find((s) => s.slug === preselectedService)?.title ||
+          ''
+        : '';
+
+    const initialDisciplines = matchedPreselect
+        ? [matchedPreselect]
+        : modelPreset
+          ? modelPreset.disciplines.filter((d) => DISCIPLINES.includes(d)).length > 0
+              ? modelPreset.disciplines.filter((d) => DISCIPLINES.includes(d))
+              : [DISCIPLINES[0]]
+          : [DISCIPLINES[0]];
+
+    const resolvedBudget =
+        modelPreset && BUDGET_TIERS.includes(modelPreset.budget)
+            ? modelPreset.budget
+            : BUDGET_TIERS[1] || BUDGET_TIERS[0];
+    const resolvedTimeline =
+        modelPreset && TIMELINES.includes(modelPreset.timeline)
+            ? modelPreset.timeline
+            : TIMELINES[1] || TIMELINES[0];
 
     const [step, setStep] = useState(1);
     const [stepError, setStepError] = useState('');
     const [copied, setCopied] = useState(false);
+    const turnstileContainerRef = useRef(null);
+    const turnstileWidgetIdRef = useRef(null);
 
     const { data, setData, post, processing, errors, reset } = useForm({
         full_name: '',
@@ -80,15 +119,61 @@ export default function AuditFunnelForm({ preselectedService = '', preselectedMo
         company_name: '',
         website_url: '',
         whatsapp_phone: '',
-        business_stage: BUSINESS_STAGES[1],
+        business_stage: BUSINESS_STAGES[1] || BUSINESS_STAGES[0],
         selected_disciplines: initialDisciplines,
-        budget_tier: modelPreset ? modelPreset.budget : BUDGET_TIERS[1],
-        timeline: modelPreset ? modelPreset.timeline : TIMELINES[1],
+        budget_tier: resolvedBudget,
+        timeline: resolvedTimeline,
         brief: preselectedModel ? `Engagement interest: ${preselectedModel}. ` : '',
         preferred_channel: 'email',
         company_fax: '',
+        cf_turnstile_response: '',
         _form_started_at: Date.now(),
     });
+
+    useEffect(() => {
+        if (!turnstileSiteKey || step !== 3 || !turnstileContainerRef.current) return;
+        let cancelled = false;
+
+        const mountWidget = () => {
+            if (cancelled || !window.turnstile || !turnstileContainerRef.current) return;
+            if (turnstileWidgetIdRef.current !== null) return;
+            turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+                sitekey: turnstileSiteKey,
+                callback: (token) => setData('cf_turnstile_response', token),
+                'expired-callback': () => setData('cf_turnstile_response', ''),
+                'error-callback': () => setData('cf_turnstile_response', ''),
+            });
+        };
+
+        if (window.turnstile) {
+            mountWidget();
+        } else {
+            const existing = document.querySelector('script[data-ndc-turnstile="1"]');
+            if (existing) {
+                existing.addEventListener('load', mountWidget, { once: true });
+            } else {
+                const script = document.createElement('script');
+                script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+                script.async = true;
+                script.defer = true;
+                script.dataset.ndcTurnstile = '1';
+                script.addEventListener('load', mountWidget, { once: true });
+                document.head.appendChild(script);
+            }
+        }
+
+        return () => {
+            cancelled = true;
+            if (window.turnstile && turnstileWidgetIdRef.current !== null) {
+                try {
+                    window.turnstile.remove(turnstileWidgetIdRef.current);
+                } catch {
+                    // ignore cleanup failure
+                }
+                turnstileWidgetIdRef.current = null;
+            }
+        };
+    }, [turnstileSiteKey, step]);
 
     const toggleDiscipline = (discipline) => {
         const exists = data.selected_disciplines.includes(discipline);
@@ -132,10 +217,18 @@ export default function AuditFunnelForm({ preselectedService = '', preselectedMo
         post('/audit', {
             preserveScroll: true,
             onSuccess: () => {
-                reset('brief', 'company_fax');
+                reset('brief', 'company_fax', 'cf_turnstile_response');
             },
             onError: (errs) => {
-                if (errs.selected_disciplines) setStep(1);
+                if (window.turnstile && turnstileWidgetIdRef.current !== null) {
+                    try {
+                        window.turnstile.reset(turnstileWidgetIdRef.current);
+                    } catch {
+                        // ignore reset failure
+                    }
+                    setData('cf_turnstile_response', '');
+                }
+                if (errs.selected_disciplines || errs.business_stage) setStep(1);
                 else if (errs.brief || errs.budget_tier || errs.timeline) setStep(2);
                 else setStep(3);
             },
@@ -196,7 +289,7 @@ export default function AuditFunnelForm({ preselectedService = '', preselectedMo
 
                 <div className="pt-2 flex flex-col sm:flex-row gap-3">
                     <a
-                        href={`${whatsappLink}?text=${whatsappMsg}`}
+                        href={`${whatsappLink}${whatsappLink.includes('?') ? '&' : '?'}text=${whatsappMsg}`}
                         target="_blank"
                         rel="noreferrer"
                         className="ndc-press inline-flex items-center justify-center gap-2 bg-[#12352C] text-[#F7F8F6] px-6 py-3 rounded-[2px] text-[14px] font-semibold hover:bg-[#0D2821]"
@@ -281,9 +374,9 @@ export default function AuditFunnelForm({ preselectedService = '', preselectedMo
                 })}
             </div>
 
-            {stepError && (
+            {(stepError || errors.company_fax || errors._form_started_at || errors.cf_turnstile_response) && (
                 <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-4 py-3 text-[14px]">
-                    {stepError}
+                    {stepError || errors.cf_turnstile_response || errors._form_started_at || errors.company_fax}
                 </div>
             )}
 
@@ -540,6 +633,15 @@ export default function AuditFunnelForm({ preselectedService = '', preselectedMo
                             </select>
                         </div>
                     </div>
+
+                    {turnstileSiteKey && (
+                        <div className="pt-2 space-y-2">
+                            <div ref={turnstileContainerRef} />
+                            {errors.cf_turnstile_response && (
+                                <p className="text-[13px] text-red-700">{errors.cf_turnstile_response}</p>
+                            )}
+                        </div>
+                    )}
                 </div>
             )}
 

@@ -18,20 +18,22 @@ class AnalyticsController extends Controller
 {
     public function index(Request $request): Response
     {
-        $range = (string) $request->query('range', '30d');
+        $range = $this->queryStringParam($request, 'range', '30d');
         [$startDate, $endDate, $resolvedRange] = $this->resolveDateRange($request, $range);
 
         $startTime = $startDate->copy()->startOfDay();
         $endTime = $endDate->copy()->endOfDay();
 
-        // 1. Collected CRM Consultation Metrics (Actual Database Records)
-        $leads = ConsultationRequest::query()
-            ->whereBetween('created_at', [$startTime, $endTime])
-            ->get(['id', 'status', 'lead_source', 'selected_disciplines', 'created_at']);
+        // 1. Collected CRM Consultation Metrics (SQL-aggregated — bounded memory)
+        $leadBase = ConsultationRequest::query()->whereBetween('created_at', [$startTime, $endTime]);
 
-        $totalConsultations = $leads->count();
-        $qualifiedCount = $leads->whereIn('status', ['qualified', 'proposal_sent', 'won'])->count();
-        $wonCount = $leads->where('status', 'won')->count();
+        $leadStatsRow = (clone $leadBase)
+            ->selectRaw("COUNT(*) as total_count, SUM(CASE WHEN status IN ('qualified', 'proposal_sent', 'won') THEN 1 ELSE 0 END) as qualified_count, SUM(CASE WHEN status = 'won' THEN 1 ELSE 0 END) as won_count")
+            ->first();
+
+        $totalConsultations = (int) ($leadStatsRow->total_count ?? 0);
+        $qualifiedCount = (int) ($leadStatsRow->qualified_count ?? 0);
+        $wonCount = (int) ($leadStatsRow->won_count ?? 0);
 
         $qualificationRate = $totalConsultations > 0
             ? round(($qualifiedCount / $totalConsultations) * 100, 1)
@@ -40,8 +42,13 @@ class AnalyticsController extends Controller
             ? round(($wonCount / $totalConsultations) * 100, 1)
             : null;
 
-        $statusBreakdown = collect(ConsultationRequest::STATUSES)->map(function ($label, $key) use ($leads, $totalConsultations) {
-            $count = $leads->where('status', $key)->count();
+        $statusCounts = (clone $leadBase)
+            ->select('status', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
+        $statusBreakdown = collect(ConsultationRequest::STATUSES)->map(function ($label, $key) use ($statusCounts, $totalConsultations) {
+            $count = (int) ($statusCounts[$key] ?? 0);
 
             return [
                 'key' => $key,
@@ -51,32 +58,46 @@ class AnalyticsController extends Controller
             ];
         })->values()->all();
 
-        // 2. Lead Sources (Actual First-Touch Attribution Recorded at Intake)
-        $leadSources = $leads
-            ->groupBy(fn ($lead) => $lead->lead_source ?: 'Direct / Unattributed')
-            ->map(fn ($group, $source) => [
-                'source' => $source,
-                'count' => $group->count(),
-                'share' => $totalConsultations > 0 ? round(($group->count() / $totalConsultations) * 100, 1) : 0,
-            ])
-            ->sortByDesc('count')
-            ->values()
+        // 2. Lead Sources (SQL-aggregated First-Touch Attribution — MySQL strict ONLY_FULL_GROUP_BY safe)
+        $sourceBuckets = [];
+        (clone $leadBase)
+            ->select('lead_source', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('lead_source')
+            ->get()
+            ->each(function ($row) use (&$sourceBuckets): void {
+                $name = trim((string) ($row->lead_source ?? ''));
+                $key = $name !== '' ? $name : 'Direct / Unattributed';
+                $sourceBuckets[$key] = ($sourceBuckets[$key] ?? 0) + (int) $row->cnt;
+            });
+        arsort($sourceBuckets);
+        $leadSources = collect($sourceBuckets)
             ->take(8)
+            ->map(fn ($count, $source) => [
+                'source' => $source,
+                'count' => $count,
+                'share' => $totalConsultations > 0 ? round(($count / $totalConsultations) * 100, 1) : 0,
+            ])
+            ->values()
             ->all();
 
-        // 3. Popular Requested Services / Disciplines
+        // 3. Popular Requested Services / Disciplines (chunked for bounded memory)
         $serviceMap = Service::query()->pluck('title', 'slug')->all();
         $disciplineCounts = [];
-        foreach ($leads as $lead) {
-            $selected = is_array($lead->selected_disciplines) ? $lead->selected_disciplines : [];
-            foreach ($selected as $item) {
-                if (! is_string($item) || trim($item) === '') {
-                    continue;
+        (clone $leadBase)
+            ->select(['id', 'selected_disciplines'])
+            ->orderBy('id')
+            ->chunkById(500, function ($rows) use ($serviceMap, &$disciplineCounts): void {
+                foreach ($rows as $lead) {
+                    $selected = is_array($lead->selected_disciplines) ? $lead->selected_disciplines : [];
+                    foreach ($selected as $item) {
+                        if (! is_string($item) || trim($item) === '') {
+                            continue;
+                        }
+                        $label = $serviceMap[$item] ?? $item;
+                        $disciplineCounts[$label] = ($disciplineCounts[$label] ?? 0) + 1;
+                    }
                 }
-                $label = $serviceMap[$item] ?? $item;
-                $disciplineCounts[$label] = ($disciplineCounts[$label] ?? 0) + 1;
-            }
-        }
+            });
         arsort($disciplineCounts);
         $totalDisciplineSelections = array_sum($disciplineCounts);
         $popularServices = collect($disciplineCounts)->map(fn ($count, $label) => [
@@ -148,20 +169,30 @@ class AnalyticsController extends Controller
             ])->values()->all();
 
         // 7. Monthly Consultation & Traffic Trends (SQL-aggregated, Cross-DB SQLite + MySQL safe)
-        $trendMonths = $resolvedRange === '12m' ? 12 : 6;
+        $trendMonths = match ($resolvedRange) {
+            '12m' => 12,
+            'custom' => max(6, min(12, (int) ceil($startDate->diffInDays($endDate) / 30) + 1)),
+            default => 6,
+        };
         $trendStart = now()->startOfMonth()->subMonths($trendMonths - 1);
+
+        $ymExpr = match (DB::connection()->getDriverName()) {
+            'mysql', 'mariadb' => "DATE_FORMAT(created_at, '%Y-%m')",
+            'pgsql' => "TO_CHAR(created_at, 'YYYY-MM')",
+            default => 'SUBSTR(created_at, 1, 7)',
+        };
 
         $monthlyLeadAgg = ConsultationRequest::query()
             ->where('created_at', '>=', $trendStart)
-            ->selectRaw("SUBSTR(created_at, 1, 7) as ym, COUNT(*) as total_count, SUM(CASE WHEN status IN ('qualified', 'proposal_sent', 'won') THEN 1 ELSE 0 END) as qualified_count")
-            ->groupByRaw('SUBSTR(created_at, 1, 7)')
+            ->selectRaw("{$ymExpr} as ym, COUNT(*) as total_count, SUM(CASE WHEN status IN ('qualified', 'proposal_sent', 'won') THEN 1 ELSE 0 END) as qualified_count")
+            ->groupByRaw($ymExpr)
             ->get()
             ->keyBy('ym');
 
         $monthlyViewAgg = PageView::query()
             ->where('created_at', '>=', $trendStart)
-            ->selectRaw('SUBSTR(created_at, 1, 7) as ym, COUNT(*) as view_count')
-            ->groupByRaw('SUBSTR(created_at, 1, 7)')
+            ->selectRaw("{$ymExpr} as ym, COUNT(*) as view_count")
+            ->groupByRaw($ymExpr)
             ->get()
             ->keyBy('ym');
 
@@ -224,10 +255,13 @@ class AnalyticsController extends Controller
     {
         $today = now()->endOfDay();
 
-        if ($range === 'custom' && $request->filled('from') && $request->filled('to')) {
+        $rawFrom = $this->queryStringParam($request, 'from');
+        $rawTo = $this->queryStringParam($request, 'to');
+
+        if ($range === 'custom' && $rawFrom !== '' && $rawTo !== '') {
             try {
-                $from = Carbon::parse((string) $request->query('from'))->startOfDay();
-                $to = Carbon::parse((string) $request->query('to'))->endOfDay();
+                $from = Carbon::parse($rawFrom)->startOfDay();
+                $to = Carbon::parse($rawTo)->endOfDay();
 
                 if ($from->gt($to)) {
                     [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];

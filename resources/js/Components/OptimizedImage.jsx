@@ -38,6 +38,7 @@ export default function OptimizedImage({
     placeholder = false,
     className = '',
     pictureClassName = 'block w-full h-full',
+    responsiveWidths = null,
     ...rest
 }) {
     const imgRef = useRef(null);
@@ -59,18 +60,23 @@ export default function OptimizedImage({
 
     const resolvedSrc = resolveUrl(src);
     const ndcBase = getStaticNdcBase(src);
+    const uploadBase =
+        !ndcBase &&
+        typeof src === 'string' &&
+        Array.isArray(responsiveWidths) &&
+        responsiveWidths.length > 0 &&
+        /^\/storage\/uploads\/.+\.webp$/i.test(src)
+            ? resolveUrl(src.slice(0, -5))
+            : null;
 
     const imgClassName = shouldReveal
         ? `${className} ndc-img-reveal ${loaded ? 'opacity-100' : 'opacity-0'}`.trim()
         : className;
 
-    // Avoid premature detached <img> src fetch in React before <picture> attaches <source> siblings on eager hero images
-    const deferFallbackSrc = Boolean(ndcBase && priority);
-
     const imgElement = (
         <img
             ref={imgRef}
-            src={deferFallbackSrc ? undefined : resolvedSrc}
+            src={resolvedSrc}
             alt={alt}
             width={width}
             height={height}
@@ -83,6 +89,22 @@ export default function OptimizedImage({
             {...rest}
         />
     );
+
+    if (uploadBase) {
+        const srcSetParts = responsiveWidths
+            .filter((w) => Number.isFinite(Number(w)) && Number(w) > 0)
+            .sort((a, b) => a - b)
+            .map((w) => `${uploadBase}-${w}w.webp ${w}w`);
+        if (srcSetParts.length > 0) {
+            srcSetParts.push(`${resolvedSrc} ${width || 1600}w`);
+            return (
+                <picture className={pictureClassName}>
+                    <source type="image/webp" srcSet={srcSetParts.join(', ')} sizes={sizes} />
+                    {imgElement}
+                </picture>
+            );
+        }
+    }
 
     if (!ndcBase) {
         return imgElement;

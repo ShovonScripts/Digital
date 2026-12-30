@@ -86,8 +86,12 @@ class CircuitBreaker
             }
 
             $failuresKey = $this->key('failures');
-            $failures = (int) Cache::get($failuresKey, 0) + 1;
-            Cache::put($failuresKey, $failures, $this->stateTtl());
+            Cache::add($failuresKey, 0, $this->stateTtl());
+            $failures = Cache::increment($failuresKey);
+            if (! is_int($failures) || $failures <= 0) {
+                $failures = (int) Cache::get($failuresKey, 0) + 1;
+                Cache::put($failuresKey, $failures, $this->stateTtl());
+            }
 
             if ($failures >= $this->failureThreshold && $previousState !== self::STATE_OPEN) {
                 $this->trip($failures, $cause);

@@ -1,9 +1,9 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 
-const STAGES = [
+const DEFAULT_STAGES = [
     {
         num: '01',
         title: 'Discovery & Commercial Audit',
@@ -54,28 +54,54 @@ const STAGES = [
     },
 ];
 
-export default function Process() {
+export default function Process({ stages = [] }) {
+    const { props } = usePage();
+    const site = props.site || {};
+    const displayStages =
+        Array.isArray(stages) && stages.length > 0
+            ? stages.map((s) => ({
+                  num: s.step_number,
+                  title: s.title,
+                  window: s.window_label,
+                  summary: s.process_summary,
+                  outputs: s.outputs || [],
+              }))
+            : DEFAULT_STAGES;
+
+    const seoTitle = site.seo_process_title || 'Operating Process | Nasir Digital Consultancy (NDC)';
+    const eyebrow = site.process_hero_eyebrow || 'Diagnostic-First Methodology';
+    const headline =
+        site.process_hero_title || 'A disciplined process that removes guesswork before build begins.';
+    const subcopy =
+        site.process_hero_subtitle ||
+        'Every NDC engagement follows four transparent stages — giving leadership full clarity on priorities, cost, timelines, and commercial outcomes.';
+    const ctaTitle = site.process_cta_title || 'Start with Stage 01 today';
+    const ctaSubtitle =
+        site.process_cta_subtitle ||
+        'Share your current situation and receive a tailored diagnostic response within one business day.';
+    const ctaLabel = site.process_cta_label || site.hero_cta_label || 'Book Strategy Audit';
+
     return (
         <SiteLayout headerTone="light">
-            <Head title="Operating Process | Nasir Digital Consultancy (NDC)" />
+            <Head title={seoTitle} />
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
                 <div className="ndc-container space-y-6">
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                        Diagnostic-First Methodology
+                        {eyebrow}
                     </p>
                     <h1 className="font-display text-4xl sm:text-5xl md:text-[56px] leading-[1.06] tracking-[-0.02em] max-w-4xl">
-                        A disciplined process that removes guesswork before build begins.
+                        {headline}
                     </h1>
                     <p className="text-[17px] leading-relaxed text-[#A1AAB5] max-w-2xl">
-                        Every NDC engagement follows four transparent stages — giving leadership full clarity on priorities, cost, timelines, and commercial outcomes.
+                        {subcopy}
                     </p>
                 </div>
             </section>
 
             <section className="bg-[#F7F8F6] py-16 md:py-24">
                 <div className="ndc-container space-y-8">
-                    {STAGES.map((stage) => (
+                    {displayStages.map((stage) => (
                         <div
                             key={stage.num}
                             className="bg-white border border-[#E3E6E2] p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
@@ -112,16 +138,16 @@ export default function Process() {
             <section className="bg-[#12352C] text-[#F7F8F6] py-16 md:py-20">
                 <div className="ndc-container flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="space-y-2 max-w-xl">
-                        <h2 className="font-display text-3xl md:text-4xl">Start with Stage 01 today</h2>
+                        <h2 className="font-display text-3xl md:text-4xl">{ctaTitle}</h2>
                         <p className="text-[16px] text-[#D6DDD9]">
-                            Share your current situation and receive a tailored diagnostic response within one business day.
+                            {ctaSubtitle}
                         </p>
                     </div>
                     <Link
                         href="/audit"
                         className="inline-flex items-center justify-center gap-2 bg-[#C6923A] text-[#0E1116] px-7 py-4 rounded-[3px] text-[14px] font-semibold hover:bg-[#D9AC5B] transition-colors shrink-0"
                     >
-                        Book Strategy Audit
+                        {ctaLabel}
                         <ArrowUpRight className="w-4 h-4" />
                     </Link>
                 </div>

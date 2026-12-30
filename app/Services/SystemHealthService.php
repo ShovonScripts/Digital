@@ -161,6 +161,10 @@ class SystemHealthService
         $dirs = [
             storage_path('logs'),
             storage_path('framework/views'),
+            storage_path('framework/cache'),
+            storage_path('framework/sessions'),
+            storage_path('app/public'),
+            base_path('bootstrap/cache'),
         ];
 
         foreach ($dirs as $dir) {

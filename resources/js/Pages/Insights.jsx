@@ -1,5 +1,5 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, BookOpen, Clock, Loader2, Search, Tag, X } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
@@ -15,6 +15,19 @@ function formatDate(dateString) {
 }
 
 export default function Insights({ posts, categories = [], availableTags = [], filters = {} }) {
+    const { props } = usePage();
+    const site = props.site || {};
+    const seoTitle = site.seo_insights_title || 'Executive Insights & Briefings | Nasir Digital Consultancy (NDC)';
+    const eyebrow = site.insights_hero_eyebrow || 'NDC Editorial & Advisory Briefings';
+    const headline =
+        site.insights_hero_title || 'Executive insights on strategy, creative production & digital scale.';
+    const subcopy =
+        site.insights_hero_subtitle ||
+        'Practical frameworks written by our consultants, designers, editors, and software architects — built for decision-makers modernizing commercial operations.';
+    const emptyTitle = site.insights_empty_title || 'Editorial briefings are being prepared';
+    const emptySubtitle =
+        site.insights_empty_subtitle ||
+        'Our senior consultants and studio leads publish verified technical and commercial guidance here as briefings complete editorial review.';
     const items = posts?.data || [];
     const hasFilters = Boolean(filters.search || filters.category || filters.tag);
 
@@ -45,20 +58,20 @@ export default function Insights({ posts, categories = [], availableTags = [], f
 
     return (
         <SiteLayout headerTone="dark">
-            <Head title="Executive Insights & Briefings | Nasir Digital Consultancy (NDC)" />
+            <Head title={seoTitle} />
 
             {/* Hero */}
-            <section className="bg-[#0E1116] text-[#F7F8F6] border-b border-white/10">
+            <section className="bg-obsidian text-[#F7F8F6] border-b border-white/10">
                 <div className="ndc-container py-20 md:py-28">
                     <div className="max-w-3xl space-y-6">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C6923A]">
-                            NDC Editorial &amp; Advisory Briefings
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass">
+                            {eyebrow}
                         </p>
                         <h1 className="font-display text-4xl sm:text-5xl md:text-[56px] leading-[1.06] tracking-[-0.02em] text-[#F7F8F6]">
-                            Executive insights on strategy, creative production &amp; digital scale.
+                            {headline}
                         </h1>
                         <p className="text-[16px] md:text-[17px] text-[#A1AAB5] leading-relaxed max-w-2xl">
-                            Practical frameworks written by our consultants, designers, editors, and software architects — built for decision-makers modernizing commercial operations.
+                            {subcopy}
                         </p>
                     </div>
 
@@ -188,12 +201,12 @@ export default function Insights({ posts, categories = [], availableTags = [], f
                             <h2 className="font-display text-2xl md:text-3xl text-[#0E1116]">
                                 {hasFilters
                                     ? 'No briefings match your current filters'
-                                    : 'Editorial briefings are being prepared'}
+                                    : emptyTitle}
                             </h2>
                             <p className="text-[15px] text-[#47505B] leading-relaxed">
                                 {hasFilters
                                     ? 'Try clearing your search query or selecting another practice area.'
-                                    : 'Our senior consultants and studio leads publish verified technical and commercial guidance here as briefings complete editorial review.'}
+                                    : emptySubtitle}
                             </p>
                             <div className="pt-2 flex flex-wrap justify-center gap-3">
                                 {hasFilters ? (

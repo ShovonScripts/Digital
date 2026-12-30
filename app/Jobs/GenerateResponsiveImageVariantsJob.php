@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Services\ImageOptimizer;
+use App\Services\PublicContentCache;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -43,7 +44,15 @@ class GenerateResponsiveImageVariantsJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(): void
     {
-        ImageOptimizer::generateVariants($this->relativePath, $this->quality);
+        $created = ImageOptimizer::generateVariants($this->relativePath, $this->quality);
+
+        if ($created > 0) {
+            if (str_starts_with($this->relativePath, 'uploads/work')) {
+                PublicContentCache::forgetCaseStudies();
+            } elseif (str_starts_with($this->relativePath, 'uploads/insights')) {
+                PublicContentCache::forgetPosts();
+            }
+        }
     }
 
     public function failed(\Throwable $e): void

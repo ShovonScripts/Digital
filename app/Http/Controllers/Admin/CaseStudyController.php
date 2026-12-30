@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\CaseStudy;
 use App\Models\CaseStudyImage;
+use App\Models\WorkCategory;
 use App\Services\ImageOptimizer;
 use App\Services\PublicContentCache;
 use Illuminate\Http\JsonResponse;
@@ -46,9 +47,82 @@ class CaseStudyController extends Controller
             'trashedCount' => $showTrashed ? $caseStudies->count() : CaseStudy::onlyTrashed()->count(),
             'showTrashed' => $showTrashed,
             'staticThumbnails' => self::ALLOWED_STATIC_THUMBNAILS,
+            'workCategories' => WorkCategory::orderBy('sort_order')->orderBy('name')->get(),
         ])->withViewData([
             'seo' => ['title' => 'Work & Case Studies | NDC Admin'],
         ]);
+    }
+
+    public function storeCategory(Request $request): RedirectResponse
+    {
+        Gate::authorize('create', CaseStudy::class);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'short_label' => ['nullable', 'string', 'max:40'],
+            'slug' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9-]+$/', Rule::unique('work_categories', 'slug')],
+            'description' => ['nullable', 'string', 'max:255'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ]);
+
+        $slug = filled($validated['slug'] ?? null)
+            ? Str::slug($validated['slug'])
+            : Str::slug($validated['name']);
+        if ($slug === '' || WorkCategory::where('slug', $slug)->exists()) {
+            return back()->withErrors(['slug' => 'A work category with this slug already exists.']);
+        }
+
+        $category = WorkCategory::create([
+            'slug' => $slug,
+            'name' => trim($validated['name']),
+            'short_label' => trim((string) ($validated['short_label'] ?? '')) ?: null,
+            'description' => trim((string) ($validated['description'] ?? '')) ?: null,
+            'sort_order' => (int) ($validated['sort_order'] ?? ((int) WorkCategory::max('sort_order') + 1)),
+        ]);
+
+        AuditLog::record('work_category.created', $category, ['name' => $category->name]);
+
+        return back()->with('success', "Work category \"{$category->name}\" created.");
+    }
+
+    public function updateCategory(Request $request, WorkCategory $category): RedirectResponse
+    {
+        Gate::authorize('create', CaseStudy::class);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'short_label' => ['nullable', 'string', 'max:40'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'sort_order' => ['required', 'integer', 'min:0', 'max:999'],
+        ]);
+
+        $category->update([
+            'name' => trim($validated['name']),
+            'short_label' => trim((string) ($validated['short_label'] ?? '')) ?: null,
+            'description' => trim((string) ($validated['description'] ?? '')) ?: null,
+            'sort_order' => (int) $validated['sort_order'],
+        ]);
+
+        AuditLog::record('work_category.updated', $category, ['name' => $category->name]);
+
+        return back()->with('success', "Work category \"{$category->name}\" updated.");
+    }
+
+    public function destroyCategory(WorkCategory $category): RedirectResponse
+    {
+        Gate::authorize('create', CaseStudy::class);
+
+        if (CaseStudy::withTrashed()->where('category', $category->slug)->exists()) {
+            return back()->with('error', "Cannot delete \"{$category->name}\" while active or archived case studies use it.");
+        }
+
+        $name = $category->name;
+        DB::transaction(function () use ($category, $name) {
+            $category->delete();
+            AuditLog::record('work_category.deleted', null, ['name' => $name]);
+        });
+
+        return back()->with('success', "Work category \"{$name}\" deleted.");
     }
 
     public function store(Request $request): RedirectResponse
@@ -60,28 +134,41 @@ class CaseStudyController extends Controller
         $data['metrics'] = $this->cleanMetrics($data['metrics'] ?? []);
         $data['technologies'] = $this->cleanStringList($data['technologies'] ?? []);
 
-        if ($request->hasFile('thumbnail')) {
-            $data['thumbnail_path'] = ImageOptimizer::storeOptimized($request->file('thumbnail'), 'uploads/work', deferVariants: true);
-        } elseif (! empty($data['thumbnail_path']) && in_array($data['thumbnail_path'], self::ALLOWED_STATIC_THUMBNAILS, true)) {
-            // Validated against strict static allowlist
-        } else {
-            $data['thumbnail_path'] = '/images/ndc/work-brand-system.webp';
+        $newUploads = [];
+        try {
+            if ($request->hasFile('thumbnail')) {
+                $data['thumbnail_path'] = ImageOptimizer::storeOptimized($request->file('thumbnail'), 'uploads/work', deferVariants: true, errorKey: 'thumbnail');
+                $newUploads[] = Str::after($data['thumbnail_path'], '/storage/');
+            } elseif (! empty($data['thumbnail_path']) && in_array($data['thumbnail_path'], self::ALLOWED_STATIC_THUMBNAILS, true)) {
+                // Validated against strict static allowlist
+            } else {
+                $data['thumbnail_path'] = '/images/ndc/work-brand-system.webp';
+            }
+
+            $galleryFiles = $request->file('gallery_uploads', []);
+            $galleryPaths = $this->storeGalleryFiles($galleryFiles, 'gallery_uploads');
+            foreach ($galleryPaths as $gp) {
+                $newUploads[] = Str::after($gp, '/storage/');
+            }
+            unset($data['thumbnail'], $data['gallery_uploads']);
+
+            $created = DB::transaction(function () use ($data, $galleryPaths) {
+                $model = CaseStudy::create($data);
+                $this->insertGalleryPaths($model, $galleryPaths, 1);
+
+                AuditLog::record('case_study.created', $model, [
+                    'title' => $model->title,
+                    'gallery_count' => count($galleryPaths),
+                ]);
+
+                return $model;
+            });
+        } catch (\Throwable $e) {
+            foreach ($newUploads as $relPath) {
+                ImageOptimizer::deleteWithVariants($relPath);
+            }
+            throw $e;
         }
-
-        $galleryFiles = $request->file('gallery_uploads', []);
-        unset($data['thumbnail'], $data['gallery_uploads']);
-
-        $created = DB::transaction(function () use ($data, $galleryFiles) {
-            $model = CaseStudy::create($data);
-            $this->insertGalleryImages($model, $galleryFiles, 1);
-
-            AuditLog::record('case_study.created', $model, [
-                'title' => $model->title,
-                'gallery_count' => count($galleryFiles),
-            ]);
-
-            return $model;
-        });
 
         return back()->with('success', "Case study \"{$created->title}\" created and live cache refreshed.");
     }
@@ -100,32 +187,45 @@ class CaseStudyController extends Controller
             : ($caseStudy->technologies ?? []);
 
         $oldUploadToDelete = null;
+        $newUploads = [];
 
-        if ($request->hasFile('thumbnail')) {
-            $newPath = ImageOptimizer::storeOptimized($request->file('thumbnail'), 'uploads/work', deferVariants: true);
-            if ($caseStudy->thumbnail_path && preg_match('#^/storage/uploads/work/[A-Za-z0-9_-]+\.webp$#', $caseStudy->thumbnail_path)) {
-                $oldUploadToDelete = Str::after($caseStudy->thumbnail_path, '/storage/');
+        try {
+            if ($request->hasFile('thumbnail')) {
+                $newPath = ImageOptimizer::storeOptimized($request->file('thumbnail'), 'uploads/work', deferVariants: true, errorKey: 'thumbnail');
+                $newUploads[] = Str::after($newPath, '/storage/');
+                if ($caseStudy->thumbnail_path && preg_match('#^/storage/uploads/work/[A-Za-z0-9_-]+\.webp$#', $caseStudy->thumbnail_path)) {
+                    $oldUploadToDelete = Str::after($caseStudy->thumbnail_path, '/storage/');
+                }
+                $data['thumbnail_path'] = $newPath;
+            } elseif (! empty($data['thumbnail_path']) && in_array($data['thumbnail_path'], self::ALLOWED_STATIC_THUMBNAILS, true)) {
+                // Keep validated static asset selection
+            } else {
+                $data['thumbnail_path'] = $caseStudy->thumbnail_path;
             }
-            $data['thumbnail_path'] = $newPath;
-        } elseif (! empty($data['thumbnail_path']) && in_array($data['thumbnail_path'], self::ALLOWED_STATIC_THUMBNAILS, true)) {
-            // Keep validated static asset selection
-        } else {
-            $data['thumbnail_path'] = $caseStudy->thumbnail_path;
+
+            $galleryFiles = $request->file('gallery_uploads', []);
+            $galleryPaths = $this->storeGalleryFiles($galleryFiles, 'gallery_uploads');
+            foreach ($galleryPaths as $gp) {
+                $newUploads[] = Str::after($gp, '/storage/');
+            }
+            unset($data['thumbnail'], $data['gallery_uploads']);
+
+            DB::transaction(function () use ($caseStudy, $data, $galleryPaths) {
+                $caseStudy->update($data);
+
+                if ($galleryPaths !== []) {
+                    $nextOrder = ((int) $caseStudy->images()->max('sort_order')) + 1;
+                    $this->insertGalleryPaths($caseStudy, $galleryPaths, $nextOrder);
+                }
+
+                AuditLog::record('case_study.updated', $caseStudy, ['title' => $caseStudy->title]);
+            });
+        } catch (\Throwable $e) {
+            foreach ($newUploads as $relPath) {
+                ImageOptimizer::deleteWithVariants($relPath);
+            }
+            throw $e;
         }
-
-        $galleryFiles = $request->file('gallery_uploads', []);
-        unset($data['thumbnail'], $data['gallery_uploads']);
-
-        DB::transaction(function () use ($caseStudy, $data, $galleryFiles) {
-            $caseStudy->update($data);
-
-            if (! empty($galleryFiles)) {
-                $nextOrder = ((int) $caseStudy->images()->max('sort_order')) + 1;
-                $this->insertGalleryImages($caseStudy, $galleryFiles, $nextOrder);
-            }
-
-            AuditLog::record('case_study.updated', $caseStudy, ['title' => $caseStudy->title]);
-        });
 
         if ($oldUploadToDelete) {
             ImageOptimizer::deleteWithVariants($oldUploadToDelete);
@@ -151,19 +251,29 @@ class CaseStudyController extends Controller
         ]);
 
         $uploaded = $request->file('images', []);
+        $galleryPaths = [];
 
-        DB::transaction(function () use ($caseStudy, $uploaded) {
-            $nextOrder = ((int) $caseStudy->images()->max('sort_order')) + 1;
-            $this->insertGalleryImages($caseStudy, $uploaded, $nextOrder);
+        try {
+            $galleryPaths = $this->storeGalleryFiles($uploaded, 'images');
 
-            AuditLog::record('case_study.gallery_uploaded', $caseStudy, [
-                'added' => count($uploaded),
-            ]);
-        });
+            DB::transaction(function () use ($caseStudy, $galleryPaths) {
+                $nextOrder = ((int) $caseStudy->images()->max('sort_order')) + 1;
+                $this->insertGalleryPaths($caseStudy, $galleryPaths, $nextOrder);
+
+                AuditLog::record('case_study.gallery_uploaded', $caseStudy, [
+                    'added' => count($galleryPaths),
+                ]);
+            });
+        } catch (\Throwable $e) {
+            foreach ($galleryPaths as $gp) {
+                ImageOptimizer::deleteWithVariants(Str::after($gp, '/storage/'));
+            }
+            throw $e;
+        }
 
         PublicContentCache::forgetCaseStudies();
 
-        return back()->with('success', count($uploaded).' gallery image(s) saved. Responsive sizes are processing in the background.');
+        return back()->with('success', count($galleryPaths).' gallery image(s) saved. Responsive sizes are processing in the background.');
     }
 
     public function reorderGalleryImages(Request $request, CaseStudy $caseStudy): RedirectResponse
@@ -294,7 +404,7 @@ class CaseStudyController extends Controller
             'client_sector' => ['required', 'string', 'max:180'],
             'client_name' => ['nullable', 'string', 'max:160'],
             'client_website' => ['nullable', 'url:http,https', 'max:255'],
-            'category' => ['required', Rule::in(['consultancy', 'video', 'graphics', 'development', 'marketing'])],
+            'category' => ['required', 'string', 'max:60', Rule::exists('work_categories', 'slug')],
             'disciplines' => ['required', 'array', 'min:1'],
             'disciplines.*' => ['string', 'max:80'],
             'technologies' => ['nullable', 'array', 'max:20'],
@@ -342,9 +452,29 @@ class CaseStudyController extends Controller
             ->all();
     }
 
-    private function insertGalleryImages(CaseStudy $caseStudy, array $files, int $startOrder): void
+    /**
+     * @return list<string>
+     */
+    private function storeGalleryFiles(array $files, string $errorKey = 'images'): array
     {
-        if ($files === []) {
+        $paths = [];
+        try {
+            foreach ($files as $file) {
+                $paths[] = ImageOptimizer::storeOptimized($file, 'uploads/work/gallery', deferVariants: true, errorKey: $errorKey);
+            }
+        } catch (\Throwable $e) {
+            foreach ($paths as $stored) {
+                ImageOptimizer::deleteWithVariants(Str::after($stored, '/storage/'));
+            }
+            throw $e;
+        }
+
+        return $paths;
+    }
+
+    private function insertGalleryPaths(CaseStudy $caseStudy, array $paths, int $startOrder): void
+    {
+        if ($paths === []) {
             return;
         }
 
@@ -352,10 +482,10 @@ class CaseStudyController extends Controller
         $rows = [];
         $order = $startOrder;
 
-        foreach ($files as $file) {
+        foreach ($paths as $path) {
             $rows[] = [
                 'case_study_id' => $caseStudy->id,
-                'image_path' => ImageOptimizer::storeOptimized($file, 'uploads/work/gallery', deferVariants: true),
+                'image_path' => $path,
                 'alt_text' => $caseStudy->title.' — Project Visual '.$order,
                 'caption' => null,
                 'sort_order' => $order,

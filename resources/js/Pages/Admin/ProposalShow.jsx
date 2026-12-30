@@ -137,6 +137,13 @@ export default function ProposalShow({
 
             {canEdit ? (
                 <form onSubmit={saveChanges} className="bg-white border border-[#E3E6E2] p-6 space-y-5">
+                    {Object.keys(form.errors).length > 0 && (
+                        <div role="alert" className="bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-4 py-3 text-[13px] space-y-1">
+                            {Object.values(form.errors).map((msg, i) => (
+                                <p key={i}>{msg}</p>
+                            ))}
+                        </div>
+                    )}
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div className="md:col-span-2">
                             <label className="block text-[12px] font-semibold text-[#47505B] mb-1">Proposal Title *</label>

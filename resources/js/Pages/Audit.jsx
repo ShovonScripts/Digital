@@ -4,7 +4,19 @@ import { Mail, Phone, MapPin, Clock, ShieldCheck } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import AuditFunnelForm from '../Components/AuditFunnelForm';
 
-export default function Audit({ preselectedService = '', preselectedModel = '' }) {
+const DEFAULT_NEXT_STEPS = [
+    'Instant unique NDC- tracking reference.',
+    'Senior consultant reviews your website, positioning, and stated bottlenecks.',
+    'Response within one business day via your preferred channel with proposed call slots.',
+];
+
+function parseLines(raw, fallback) {
+    if (typeof raw !== 'string' || raw.trim() === '') return fallback;
+    const lines = raw.split('\n').map((s) => s.trim()).filter(Boolean);
+    return lines.length > 0 ? lines : fallback;
+}
+
+export default function Audit({ services = [], engagementModels = [], preselectedService = '', preselectedModel = '' }) {
     const { props } = usePage();
     const site = props.site || {};
 
@@ -14,21 +26,30 @@ export default function Audit({ preselectedService = '', preselectedModel = '' }
     const officeAddress = site.office_address || '22 Kingsley Terrace, Newcastle Upon Tyne, England, NE4 6PN, United Kingdom';
     const businessHours = site.business_hours || 'Monday – Saturday, 9:00 AM – 8:00 PM GMT';
     const companyNumber = site.company_number || '15349586';
+    const companyName = site.company_name || 'NASIR DIGITAL CONSULTANCY LIMITED';
+    const seoTitle = site.seo_audit_title || 'Book a Strategy Audit | Nasir Digital Consultancy (NDC)';
+    const eyebrow = site.audit_hero_eyebrow || 'Diagnostic Intake';
+    const headline = site.audit_hero_title || 'Book a Strategic Business & Digital Audit';
+    const subcopy =
+        site.audit_hero_subtitle ||
+        'Complete the three-step brief below so our senior consultant can review your business before our first call. You will receive a tracking reference code immediately.';
+    const nextHeading = site.audit_next_heading || 'What to Expect Next';
+    const nextSteps = parseLines(site.audit_next_steps, DEFAULT_NEXT_STEPS);
 
     return (
         <SiteLayout headerTone="light">
-            <Head title="Book a Strategy Audit | Nasir Digital Consultancy (NDC)" />
+            <Head title={seoTitle} />
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-14 md:py-20 border-b border-white/10">
                 <div className="ndc-container space-y-4">
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                        Diagnostic Intake
+                        {eyebrow}
                     </p>
                     <h1 className="font-display text-4xl sm:text-5xl leading-[1.08] tracking-[-0.02em] max-w-3xl">
-                        Book a Strategic Business &amp; Digital Audit
+                        {headline}
                     </h1>
                     <p className="text-[17px] leading-relaxed text-[#A1AAB5] max-w-2xl">
-                        Complete the three-step brief below so our senior consultant can review your business before our first call. You will receive a tracking reference code immediately.
+                        {subcopy}
                     </p>
                 </div>
             </section>
@@ -37,6 +58,8 @@ export default function Audit({ preselectedService = '', preselectedModel = '' }
                 <div className="ndc-container grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                     <div className="lg:col-span-8">
                         <AuditFunnelForm
+                            services={services}
+                            engagementModels={engagementModels}
                             preselectedService={preselectedService}
                             preselectedModel={preselectedModel}
                         />
@@ -45,7 +68,7 @@ export default function Audit({ preselectedService = '', preselectedModel = '' }
                     <aside className="lg:col-span-4 space-y-6">
                         <div className="bg-[#12352C] text-[#F7F8F6] p-7 space-y-5">
                             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                                Direct Executive Desk
+                                {site.footer_contact_heading || 'Direct Executive Desk'}
                             </p>
                             <div className="space-y-4 text-[14px]">
                                 <a
@@ -78,15 +101,15 @@ export default function Audit({ preselectedService = '', preselectedModel = '' }
                         <div className="bg-white border border-[#E3E6E2] p-7 space-y-4">
                             <div className="flex items-center gap-2 text-[13px] font-semibold text-[#12352C]">
                                 <ShieldCheck className="w-4 h-4" />
-                                What to Expect Next
+                                {nextHeading}
                             </div>
                             <ol className="space-y-3 text-[14px] text-[#47505B] leading-relaxed list-decimal list-inside">
-                                <li>Instant unique <span className="font-mono text-[#0E1116]">NDC-</span> tracking reference.</li>
-                                <li>Senior consultant reviews your website, positioning, and stated bottlenecks.</li>
-                                <li>Response within one business day via your preferred channel with proposed call slots.</li>
+                                {nextSteps.map((stepText, idx) => (
+                                    <li key={idx}>{stepText}</li>
+                                ))}
                             </ol>
                             <p className="pt-3 border-t border-[#E3E6E2] text-[12px] text-[#47505B]">
-                                All submissions are confidential under NASIR DIGITAL CONSULTANCY LIMITED (UK Company No. {companyNumber}).
+                                All submissions are confidential under {companyName} (UK Company No. {companyNumber}).
                             </p>
                         </div>
                     </aside>

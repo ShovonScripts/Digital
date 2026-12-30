@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useMemo, useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Play, Search } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
@@ -8,7 +8,7 @@ import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
 
 const VideoModal = lazy(() => import('../Components/VideoModal'));
 
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
     { key: 'all', label: 'All Disciplines' },
     { key: 'consultancy', label: 'Strategic Consultancy' },
     { key: 'video', label: 'Video Production' },
@@ -17,7 +17,27 @@ const CATEGORIES = [
     { key: 'marketing', label: 'Digital Marketing' },
 ];
 
-export default function Work({ caseStudies = [], initialCategory = 'all' }) {
+export default function Work({ caseStudies = [], workCategories = [], initialCategory = 'all' }) {
+    const { props } = usePage();
+    const site = props.site || {};
+    const seoTitle = site.seo_work_title || 'Selected Work & Blueprints | Nasir Digital Consultancy (NDC)';
+    const eyebrow = site.work_hero_eyebrow || 'Work Archive & Blueprints';
+    const headline = site.work_hero_title || 'How we diagnose, design, engineer, and scale.';
+    const subcopy =
+        site.work_hero_subtitle ||
+        'Representative execution blueprints demonstrating how NDC integrates multiple in-house teams around a single commercial outcome.';
+
+    const CATEGORIES = useMemo(() => {
+        if (!Array.isArray(workCategories) || workCategories.length === 0) return DEFAULT_CATEGORIES;
+        return [
+            { key: 'all', label: 'All Disciplines' },
+            ...workCategories.map((c) => ({
+                key: c.slug,
+                label: c.name,
+            })),
+        ];
+    }, [workCategories]);
+
     const [category, setCategory] = useState(
         CATEGORIES.some((c) => c.key === initialCategory) ? initialCategory : 'all'
     );
@@ -39,18 +59,18 @@ export default function Work({ caseStudies = [], initialCategory = 'all' }) {
 
     return (
         <SiteLayout headerTone="light">
-            <Head title="Selected Work & Blueprints | Nasir Digital Consultancy (NDC)" />
+            <Head title={seoTitle} />
 
-            <section className="bg-[#0E1116] text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
+            <section className="bg-obsidian text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
                 <div className="ndc-container space-y-6">
-                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                        Work Archive &amp; Blueprints
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brass">
+                        {eyebrow}
                     </p>
                     <h1 className="font-display text-4xl sm:text-5xl md:text-[56px] leading-[1.06] tracking-[-0.02em] max-w-3xl">
-                        How we diagnose, design, engineer, and scale.
+                        {headline}
                     </h1>
                     <p className="text-[17px] leading-relaxed text-[#A1AAB5] max-w-2xl">
-                        Representative execution blueprints demonstrating how NDC integrates multiple in-house teams around a single commercial outcome.
+                        {subcopy}
                     </p>
                 </div>
             </section>

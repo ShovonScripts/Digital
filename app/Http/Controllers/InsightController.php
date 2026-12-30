@@ -14,9 +14,9 @@ class InsightController extends Controller
 {
     public function index(Request $request): Response
     {
-        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
-        $categorySlug = trim((string) $request->query('category', ''));
-        $tag = trim((string) $request->query('tag', ''));
+        $search = mb_substr(trim($this->queryStringParam($request, 'search')), 0, 120);
+        $categorySlug = trim($this->queryStringParam($request, 'category'));
+        $tag = trim($this->queryStringParam($request, 'tag'));
 
         $query = Post::live()
             ->select([
@@ -35,11 +35,11 @@ class InsightController extends Controller
             ->with(['category:id,name,slug', 'author:id,name']);
 
         if ($search !== '') {
-            $escaped = addcslashes($search, '%_\\');
+            $escaped = $this->escapeLike($search);
             $query->where(function ($q) use ($escaped) {
-                $q->where('title', 'like', "%{$escaped}%")
-                    ->orWhere('excerpt', 'like', "%{$escaped}%")
-                    ->orWhere('content', 'like', "%{$escaped}%");
+                $q->whereRaw("title LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("excerpt LIKE ? ESCAPE '!'", ["%{$escaped}%"])
+                    ->orWhereRaw("content LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
             });
         }
 
@@ -48,14 +48,18 @@ class InsightController extends Controller
         }
 
         if ($tag !== '') {
-            $escapedTag = addcslashes($tag, '%_\\"');
-            $query->where('tags', 'like', "%\"{$escapedTag}\"%");
+            $query->whereJsonContains('tags', $tag);
         }
 
         $posts = $query->paginate(9)->withQueryString();
 
         $categories = PublicContentCache::insightCategories();
         $availableTags = PublicContentCache::insightTags();
+
+        $site = SiteSetting::getAllCached();
+        $defaultOg = ! empty($site['default_og_image_path'])
+            ? url($site['default_og_image_path'])
+            : asset('images/ndc/hero-boardroom.jpg');
 
         return Inertia::render('Insights', [
             'posts' => $posts,
@@ -68,9 +72,9 @@ class InsightController extends Controller
             ],
         ])->withViewData([
             'seo' => [
-                'title' => 'Executive Insights & Briefings | Nasir Digital Consultancy (NDC)',
-                'description' => 'Practical strategy briefs, engineering notes, brand systems thinking, and full-funnel growth perspectives from Nasir Digital Consultancy.',
-                'image' => asset('images/ndc/hero-boardroom.jpg'),
+                'title' => $site['seo_insights_title'] ?? 'Executive Insights & Briefings | Nasir Digital Consultancy (NDC)',
+                'description' => $site['seo_insights_description'] ?? 'Practical strategy briefs, engineering notes, brand systems thinking, and full-funnel growth perspectives from Nasir Digital Consultancy.',
+                'image' => $defaultOg,
                 'type' => 'website',
                 'canonical' => url('/insights'),
             ],

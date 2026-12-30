@@ -3,13 +3,32 @@ import { Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Menu, X, Mail, Phone, MapPin, Clock, PlayCircle } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 
-const NAV_LINKS = [
+const DEFAULT_NAV_LINKS = [
     { label: 'Capabilities', href: '/capabilities' },
     { label: 'Work', href: '/work' },
     { label: 'Insights', href: '/insights' },
     { label: 'Process', href: '/process' },
     { label: 'About', href: '/about' },
 ];
+
+function parseNavLinks(raw) {
+    if (typeof raw !== 'string' || raw.trim() === '') return DEFAULT_NAV_LINKS;
+    try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_NAV_LINKS;
+        const safe = parsed.filter(
+            (item) =>
+                item &&
+                typeof item.label === 'string' &&
+                typeof item.href === 'string' &&
+                item.label.trim() !== '' &&
+                ((item.href.startsWith('/') && !item.href.startsWith('//')) || /^https?:\/\//i.test(item.href))
+        );
+        return safe.length > 0 ? safe : DEFAULT_NAV_LINKS;
+    } catch {
+        return DEFAULT_NAV_LINKS;
+    }
+}
 
 export default function SiteLayout({ children, headerTone = 'light' }) {
     const { url, props } = usePage();
@@ -53,9 +72,16 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
         site.footer_summary ||
         'Senior British consultancy uniting business diagnosis, cinema-grade video production, brand systems, web & mobile engineering, and full-funnel digital marketing.';
     const navCtaLabel = site.nav_cta_label || 'Book Strategy Audit';
+    const navWhatsappLabel = site.nav_whatsapp_label || 'WhatsApp Desk';
+    const footerFirmHeading = site.footer_firm_heading || 'Firm';
+    const footerGovernanceHeading = site.footer_governance_heading || 'Governance';
+    const footerContactHeading = site.footer_contact_heading || 'Executive Desk';
+    const footerCopyrightSuffix = site.footer_copyright_suffix || 'All rights reserved.';
     const showInsightsNav = String(site.nav_show_insights ?? '1') !== '0';
 
-    const visibleNavLinks = NAV_LINKS.filter((item) => showInsightsNav || item.href !== '/insights');
+    const visibleNavLinks = parseNavLinks(site.nav_links_json).filter(
+        (item) => showInsightsNav || item.href !== '/insights'
+    );
 
     const socialLinks = [
         { label: 'YouTube Channel', href: site.youtube_url, icon: true },
@@ -76,8 +102,8 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
             <header
                 className={`sticky top-0 z-50 border-b backdrop-blur-xl backdrop-saturate-150 transition-colors duration-200 ${
                     isDarkHeader
-                        ? 'bg-[#0E1116]/85 border-white/10 text-[#F7F8F6]'
-                        : 'bg-[#F7F8F6]/88 border-[#E3E6E2] text-[#0E1116]'
+                        ? 'bg-obsidian/85 border-white/10 text-[#F7F8F6]'
+                        : 'bg-[#F7F8F6]/88 border-[#E3E6E2] text-obsidian'
                 }`}
             >
                 <div className="ndc-container h-[72px] flex items-center justify-between gap-6">
@@ -85,29 +111,30 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         <BrandLogo variant={isDarkHeader ? 'light' : 'dark'} />
                     </Link>
 
-                    <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-9">
+                    <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 xl:gap-9 shrink-0">
                         {visibleNavLinks.map((item) => {
                             const active = isActive(item.href);
-                            return (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    prefetch
-                                    className={`relative py-2 text-[14px] font-medium tracking-[0.005em] transition-colors ${
-                                        isDarkHeader
-                                            ? active
-                                                ? 'text-[#F7F8F6]'
-                                                : 'text-[#A1AAB5] hover:text-[#F7F8F6]'
-                                            : active
-                                              ? 'text-[#0E1116]'
-                                              : 'text-[#47505B] hover:text-[#0E1116]'
-                                    }`}
-                                >
+                            const isExternal = /^https?:\/\//i.test(item.href);
+                            const linkClass = `relative py-2 text-[14px] font-medium tracking-[0.005em] whitespace-nowrap transition-colors ${
+                                isDarkHeader
+                                    ? active
+                                        ? 'text-[#F7F8F6]'
+                                        : 'text-[#A1AAB5] hover:text-[#F7F8F6]'
+                                    : active
+                                      ? 'text-obsidian'
+                                      : 'text-[#47505B] hover:text-obsidian'
+                            }`;
+                            return isExternal ? (
+                                <a key={item.href} href={item.href} target="_blank" rel="noreferrer" className={linkClass}>
+                                    {item.label}
+                                </a>
+                            ) : (
+                                <Link key={item.href} href={item.href} prefetch className={linkClass}>
                                     {item.label}
                                     {active && (
                                         <span
                                             className={`absolute left-0 right-0 -bottom-[1px] h-[1.5px] ${
-                                                isDarkHeader ? 'bg-[#C6923A]' : 'bg-[#12352C]'
+                                                isDarkHeader ? 'bg-brass' : 'bg-forest'
                                             }`}
                                         />
                                     )}
@@ -116,27 +143,27 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         })}
                     </nav>
 
-                    <div className="hidden md:flex items-center gap-5">
+                    <div className="hidden lg:flex items-center gap-4 xl:gap-5 shrink-0">
                         <a
                             href={whatsappLink}
                             target="_blank"
                             rel="noreferrer"
-                            className={`text-[13px] font-medium transition-colors ${
-                                isDarkHeader ? 'text-[#A1AAB5] hover:text-[#F7F8F6]' : 'text-[#47505B] hover:text-[#0E1116]'
+                            className={`hidden xl:inline-flex text-[13px] font-medium whitespace-nowrap transition-colors ${
+                                isDarkHeader ? 'text-[#A1AAB5] hover:text-[#F7F8F6]' : 'text-[#47505B] hover:text-obsidian'
                             }`}
                         >
-                            WhatsApp Desk
+                            {navWhatsappLabel}
                         </a>
                         <Link
                             href="/audit"
-                            className={`ndc-press inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold tracking-[0.01em] rounded-[2px] ${
+                            className={`ndc-press inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold tracking-[0.01em] whitespace-nowrap rounded-[2px] ${
                                 isDarkHeader
-                                    ? 'border border-[#C6923A]/60 bg-[#C6923A]/10 text-[#F7F8F6] hover:bg-[#C6923A] hover:text-[#0E1116] hover:border-[#C6923A]'
-                                    : 'bg-[#12352C] text-[#F7F8F6] hover:bg-[#0D2821]'
+                                    ? 'border border-brass/60 bg-brass/10 text-[#F7F8F6] hover:bg-brass hover:text-obsidian hover:border-brass'
+                                    : 'bg-forest text-[#F7F8F6] hover:bg-forest-deep'
                             }`}
                         >
                             {navCtaLabel}
-                            <ArrowUpRight className="w-3.5 h-3.5" />
+                            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                         </Link>
                     </div>
 
@@ -145,7 +172,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         onClick={() => setMobileOpen((prev) => !prev)}
                         aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
                         aria-expanded={mobileOpen}
-                        className={`ndc-press md:hidden inline-flex items-center justify-center w-11 h-11 rounded-[2px] border ${
+                        className={`ndc-press lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-[2px] border ${
                             isDarkHeader
                                 ? 'border-white/15 text-[#F7F8F6] hover:bg-white/10'
                                 : 'border-[#E3E6E2] text-[#0E1116] hover:bg-[#ECEEEB]'
@@ -161,7 +188,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                     role="dialog"
                     aria-modal="true"
                     aria-label="Mobile Navigation"
-                    className="ndc-modal-enter fixed inset-0 z-40 md:hidden bg-[#0E1116] text-[#F7F8F6] pt-[88px] pb-8 px-6 flex flex-col justify-between overflow-y-auto"
+                    className="ndc-modal-enter fixed inset-0 z-40 lg:hidden bg-[#0E1116] text-[#F7F8F6] pt-[88px] pb-8 px-6 flex flex-col justify-between overflow-y-auto"
                 >
                     <nav className="flex flex-col border-t border-white/10">
                         <Link
@@ -209,7 +236,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                 {children}
             </main>
 
-            <footer className="bg-[#0E1116] text-[#F7F8F6] border-t border-white/10">
+            <footer className="bg-obsidian text-[#F7F8F6] border-t border-white/10">
                 <div className="ndc-container py-16 md:py-20">
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-12 border-b border-white/10">
                         <div className="md:col-span-5 space-y-5">
@@ -226,48 +253,34 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         </div>
 
                         <div className="md:col-span-2 space-y-4">
-                            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C6923A]">
-                                Firm
+                            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-brass">
+                                {footerFirmHeading}
                             </h3>
                             <ul className="space-y-2.5 text-[14px] text-[#A1AAB5]">
-                                <li>
-                                    <Link href="/capabilities" className="hover:text-white transition-colors">
-                                        Capabilities
-                                    </Link>
-                                </li>
-                                <li>
-                                    <Link href="/work" className="hover:text-white transition-colors">
-                                        Work &amp; Blueprints
-                                    </Link>
-                                </li>
-                                {showInsightsNav && (
-                                    <li>
-                                        <Link href="/insights" className="hover:text-white transition-colors">
-                                            Executive Insights
-                                        </Link>
+                                {visibleNavLinks.map((item) => (
+                                    <li key={`foot-${item.href}`}>
+                                        {/^https?:\/\//i.test(item.href) ? (
+                                            <a href={item.href} target="_blank" rel="noreferrer" className="hover:text-white transition-colors">
+                                                {item.label}
+                                            </a>
+                                        ) : (
+                                            <Link href={item.href} className="hover:text-white transition-colors">
+                                                {item.label}
+                                            </Link>
+                                        )}
                                     </li>
-                                )}
-                                <li>
-                                    <Link href="/process" className="hover:text-white transition-colors">
-                                        Operating Process
-                                    </Link>
-                                </li>
-                                <li>
-                                    <Link href="/about" className="hover:text-white transition-colors">
-                                        About &amp; FAQs
-                                    </Link>
-                                </li>
+                                ))}
                                 <li>
                                     <Link href="/audit" className="hover:text-white transition-colors">
-                                        Book Strategy Audit
+                                        {navCtaLabel}
                                     </Link>
                                 </li>
                             </ul>
                         </div>
 
                         <div className="md:col-span-2 space-y-4">
-                            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C6923A]">
-                                Governance
+                            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-brass">
+                                {footerGovernanceHeading}
                             </h3>
                             <ul className="space-y-2.5 text-[14px] text-[#A1AAB5]">
                                 <li>
@@ -302,8 +315,8 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         </div>
 
                         <div className="md:col-span-3 space-y-4">
-                            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C6923A]">
-                                Executive Desk
+                            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-brass">
+                                {footerContactHeading}
                             </h3>
                             <ul className="space-y-3 text-[14px] text-[#A1AAB5]">
                                 <li>
@@ -339,7 +352,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                     </div>
 
                     <div className="pt-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#A1AAB5]">
-                        <p>&copy; {new Date().getFullYear()} {companyName}. All rights reserved.</p>
+                        <p>&copy; {new Date().getFullYear()} {companyName}. {footerCopyrightSuffix}</p>
                         <Link href="/admin/login" className="hover:text-white transition-colors">
                             Admin Sign In
                         </Link>
