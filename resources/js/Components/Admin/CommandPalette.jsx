@@ -1,21 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { ArrowRight, Loader2, Search, X } from 'lucide-react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export default function CommandPalette({ open, onClose, navItems = [] }) {
     const [query, setQuery] = useState('');
     const [remoteResults, setRemoteResults] = useState([]);
     const [loading, setLoading] = useState(false);
     const inputRef = useRef(null);
+    const trapRef = useFocusTrap(open, {
+        onEscape: onClose,
+        initialFocusRef: inputRef,
+    });
 
     useEffect(() => {
         if (!open) {
             setQuery('');
             setRemoteResults([]);
-            return;
         }
-        const t = setTimeout(() => inputRef.current?.focus(), 20);
-        return () => clearTimeout(t);
     }, [open]);
 
     useEffect(() => {
@@ -75,6 +77,7 @@ export default function CommandPalette({ open, onClose, navItems = [] }) {
             onClick={onClose}
         >
             <div
+                ref={trapRef}
                 className="ndc-modal-enter w-full max-w-xl bg-white border border-[#E3E6E2] shadow-2xl rounded-[2px] overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
             >

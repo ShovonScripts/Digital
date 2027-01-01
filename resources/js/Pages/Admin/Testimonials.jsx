@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Edit3, Trash2, RotateCcw, X, Star, BadgeCheck } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 import OptimizedImage from '../../Components/OptimizedImage';
 import OptimisticNotice from '../../Components/OptimisticNotice';
 import { useOptimisticList } from '../../hooks/useOptimisticList';
@@ -21,6 +22,7 @@ const EMPTY_FORM = {
 };
 
 export default function Testimonials({ testimonials = [], trashedCount = 0, showTrashed = false }) {
+    const confirm = useConfirm();
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [localTrashedCount, setLocalTrashedCount] = useState(trashedCount);
@@ -104,8 +106,8 @@ export default function Testimonials({ testimonials = [], trashedCount = 0, show
         );
     };
 
-    const handleArchive = (item) => {
-        if (!window.confirm(`Archive testimonial from ${item.client_name}?`)) return;
+    const handleArchive = async (item) => {
+        if (!(await confirm({ title: 'Archive Testimonial', message: `Archive testimonial from ${item.client_name}?`, confirmLabel: 'Archive' }))) return;
         setNotice(null);
         setLocalTrashedCount((c) => c + 1);
         removeItem(

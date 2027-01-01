@@ -1,0 +1,25 @@
+{
+  "name": "Nasir Digital Consultancy (NDC)",
+  "short_name": "NDC",
+  "description": "UK-registered executive digital consultancy uniting strategy, video production, brand systems, engineering, and digital marketing.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F8F6",
+  "theme_color": "#0E1116",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

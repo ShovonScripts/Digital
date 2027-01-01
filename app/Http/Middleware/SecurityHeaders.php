@@ -57,6 +57,8 @@ class SecurityHeaders
                 "media-src 'self' blob: https:",
                 $frameSrc,
                 $connectSrc,
+                "manifest-src 'self'",
+                "worker-src 'self'",
                 "form-action 'self'",
                 "object-src 'none'",
                 "base-uri 'self'",

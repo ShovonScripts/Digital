@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Play, Search } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
+import Breadcrumbs from '../Components/Breadcrumbs';
 import { ModalSkeleton } from '../Components/Skeletons';
 import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
 
@@ -63,6 +64,7 @@ export default function Work({ caseStudies = [], workCategories = [], initialCat
 
             <section className="bg-obsidian text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
                 <div className="ndc-container space-y-6">
+                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Work' }]} tone="dark" />
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brass">
                         {eyebrow}
                     </p>

@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Eye, FileCheck, Layers, PenLine, Plus, Save, Trash2, Briefcase, X } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 
 const RichContent = lazy(() => import('../../Components/RichContent'));
 
@@ -12,6 +13,7 @@ const TABS = [
 ];
 
 function LegalPageEditor({ page }) {
+    const confirm = useConfirm();
     const [preview, setPreview] = useState(false);
     const { data, setData, patch, processing, errors } = useForm({
         title: page.title || '',
@@ -27,8 +29,8 @@ function LegalPageEditor({ page }) {
         patch(`/admin/content/legal/${page.id}`, { preserveScroll: true });
     };
 
-    const remove = () => {
-        if (!window.confirm(`Delete legal page "/legal/${page.slug}"?`)) return;
+    const remove = async () => {
+        if (!(await confirm({ title: 'Delete Legal Page', message: `Delete legal page "/legal/${page.slug}"?`, confirmLabel: 'Delete' }))) return;
         router.delete(`/admin/content/legal/${page.id}`, { preserveScroll: true });
     };
 
@@ -140,6 +142,7 @@ function LegalPageEditor({ page }) {
 }
 
 function ProcessStageForm({ stage = null, nextOrder = 1, onCreated = null }) {
+    const confirm = useConfirm();
     const isNew = stage === null;
     const { data, setData, post, patch, processing, errors, transform, reset } = useForm({
         step_number: stage?.step_number || String(nextOrder).padStart(2, '0'),
@@ -180,8 +183,8 @@ function ProcessStageForm({ stage = null, nextOrder = 1, onCreated = null }) {
         }
     };
 
-    const remove = () => {
-        if (!window.confirm(`Delete process stage "${stage.title}"?`)) return;
+    const remove = async () => {
+        if (!(await confirm({ title: 'Delete Process Stage', message: `Delete process stage "${stage.title}"?`, confirmLabel: 'Delete' }))) return;
         router.delete(`/admin/content/process/${stage.id}`, { preserveScroll: true });
     };
 
@@ -264,6 +267,7 @@ function ProcessStageForm({ stage = null, nextOrder = 1, onCreated = null }) {
 }
 
 function EngagementModelForm({ model = null, nextOrder = 1, onCreated = null }) {
+    const confirm = useConfirm();
     const isNew = model === null;
     const { data, setData, post, patch, processing, errors, transform, reset } = useForm({
         code: model?.code || `Model ${String(nextOrder).padStart(2, '0')}`,
@@ -308,8 +312,8 @@ function EngagementModelForm({ model = null, nextOrder = 1, onCreated = null }) 
         }
     };
 
-    const remove = () => {
-        if (!window.confirm(`Delete engagement model "${model.name}"?`)) return;
+    const remove = async () => {
+        if (!(await confirm({ title: 'Delete Engagement Model', message: `Delete engagement model "${model.name}"?`, confirmLabel: 'Delete' }))) return;
         router.delete(`/admin/content/models/${model.id}`, { preserveScroll: true });
     };
 

@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import { Loader2, Search, UserPlus, Edit3, KeyRound, Power, ShieldCheck } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 import AdminPagination from '../../Components/Admin/AdminPagination';
 import OptimisticNotice from '../../Components/OptimisticNotice';
 import { ModalSkeleton, TableRowsSkeleton } from '../../Components/Skeletons';
@@ -28,6 +29,7 @@ export default function Users({
     stats = {},
     filters = {},
 }) {
+    const confirm = useConfirm();
     const { props } = usePage();
     const currentUser = props.auth?.user;
     const pageErrors = props.errors || {};
@@ -67,13 +69,20 @@ export default function Users({
         triggerFilter({ role: nextRole, status: nextStatus });
     };
 
-    const handleToggleStatus = (member) => {
+    const handleToggleStatus = async (member) => {
         const nextActive = !member.is_active;
         const actionLabel = member.is_active ? 'deactivate' : 'activate';
         const note = member.is_active
             ? ' Their active sessions will be revoked immediately.'
             : ' They will regain Command Desk access according to their assigned role.';
-        if (!window.confirm(`Are you sure you want to ${actionLabel} ${member.name} (${member.email})?${note}`)) {
+        if (
+            !(await confirm({
+                title: `${member.is_active ? 'Deactivate' : 'Activate'} Team Member`,
+                message: `Are you sure you want to ${actionLabel} ${member.name} (${member.email})?${note}`,
+                confirmLabel: member.is_active ? 'Deactivate' : 'Activate',
+                tone: member.is_active ? 'danger' : 'primary',
+            }))
+        ) {
             return;
         }
 

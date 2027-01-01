@@ -1,10 +1,15 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Play, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Play, X } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
+import Breadcrumbs from '../Components/Breadcrumbs';
+import ReadingProgressBar from '../Components/ReadingProgressBar';
+import ShareBar from '../Components/ShareBar';
+import AnimatedMetric from '../Components/AnimatedMetric';
 import { ModalSkeleton } from '../Components/Skeletons';
 import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 const VideoModal = lazy(() => import('../Components/VideoModal'));
 
@@ -17,40 +22,40 @@ export default function CaseStudyShow({ caseStudy, related = [], isPreview = fal
     const gallery = caseStudy.images || [];
     const technologies = caseStudy.technologies || [];
 
+    const lightboxRef = useFocusTrap(lightboxIdx !== null, {
+        onEscape: () => setLightboxIdx(null),
+    });
+
     useEffect(() => {
         if (lightboxIdx === null) return;
         const onKey = (e) => {
-            if (e.key === 'Escape') setLightboxIdx(null);
-            else if (e.key === 'ArrowRight') setLightboxIdx((i) => (i + 1) % gallery.length);
+            if (e.key === 'ArrowRight') setLightboxIdx((i) => (i + 1) % gallery.length);
             else if (e.key === 'ArrowLeft') setLightboxIdx((i) => (i - 1 + gallery.length) % gallery.length);
         };
-        document.body.style.overflow = 'hidden';
         window.addEventListener('keydown', onKey);
-        return () => {
-            document.body.style.overflow = '';
-            window.removeEventListener('keydown', onKey);
-        };
+        return () => window.removeEventListener('keydown', onKey);
     }, [lightboxIdx, gallery.length]);
+
+    const breadcrumbItems = [
+        { label: 'Home', href: '/' },
+        { label: 'Work', href: '/work' },
+        { label: caseStudy.title },
+    ];
 
     return (
         <SiteLayout headerTone="light">
             <Head title={isPreview ? `[PREVIEW] ${caseStudy.title}` : (caseStudy.seo_title || `${caseStudy.title} | NDC Case Blueprint`)} />
+            <ReadingProgressBar />
 
             {isPreview && (
-                <div className="bg-[#FFF5E6] border-b border-[#E8D0A0] text-[#734A08] px-6 py-3 text-center text-[13px] font-medium">
+                <div className="no-print bg-[#FFF5E6] border-b border-[#E8D0A0] text-[#734A08] px-6 py-3 text-center text-[13px] font-medium">
                     Draft Preview — Not publicly indexed. {previewExpiresAt ? `Link expires ${previewExpiresAt}.` : ''}
                 </div>
             )}
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-14 md:py-20 border-b border-white/10">
                 <div className="ndc-container space-y-8">
-                    <Link
-                        href="/work"
-                        className="inline-flex items-center gap-2 text-[13px] font-medium text-[#A1AAB5] hover:text-white transition-colors"
-                    >
-                        <ArrowLeft className="w-4 h-4" />
-                        Back to Work Archive
-                    </Link>
+                    <Breadcrumbs items={breadcrumbItems} tone="dark" />
 
                     <div className="max-w-4xl space-y-4">
                         <div className="flex flex-wrap items-center gap-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
@@ -84,23 +89,26 @@ export default function CaseStudyShow({ caseStudy, related = [], isPreview = fal
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2 border-t border-white/10">
-                        <div className="flex flex-wrap gap-2">
-                            {(caseStudy.disciplines || []).map((discipline) => (
-                                <span
-                                    key={discipline}
-                                    className="px-3.5 py-1.5 text-[12px] font-medium bg-white/5 border border-white/15 text-[#F7F8F6] rounded-[2px]"
-                                >
-                                    {discipline}
-                                </span>
-                            ))}
+                    <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-white/10">
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                            <div className="flex flex-wrap gap-2">
+                                {(caseStudy.disciplines || []).map((discipline) => (
+                                    <span
+                                        key={discipline}
+                                        className="px-3.5 py-1.5 text-[12px] font-medium bg-white/5 border border-white/15 text-[#F7F8F6] rounded-[2px]"
+                                    >
+                                        {discipline}
+                                    </span>
+                                ))}
+                            </div>
+                            {technologies.length > 0 && (
+                                <p className="text-[12px] text-[#A1AAB5]">
+                                    <span className="text-[#C6923A] font-semibold mr-2 uppercase tracking-[0.08em]">Stack:</span>
+                                    {technologies.join(' · ')}
+                                </p>
+                            )}
                         </div>
-                        {technologies.length > 0 && (
-                            <p className="text-[12px] text-[#A1AAB5]">
-                                <span className="text-[#C6923A] font-semibold mr-2 uppercase tracking-[0.08em]">Stack:</span>
-                                {technologies.join(' · ')}
-                            </p>
-                        )}
+                        {!isPreview && <ShareBar title={caseStudy.title} tone="dark" showPrint />}
                     </div>
                 </div>
             </section>
@@ -136,7 +144,9 @@ export default function CaseStudyShow({ caseStudy, related = [], isPreview = fal
                         <div className="grid grid-cols-1 sm:grid-cols-3 border border-[#E3E6E2] bg-white divide-y sm:divide-y-0 sm:divide-x divide-[#E3E6E2]">
                             {caseStudy.metrics.map((metric) => (
                                 <div key={metric.label} className="p-7 space-y-1">
-                                    <p className="font-display text-3xl text-[#12352C]">{metric.value}</p>
+                                    <p className="font-display text-3xl text-[#12352C]">
+                                        <AnimatedMetric value={metric.value} />
+                                    </p>
                                     <p className="text-[13px] font-medium text-[#47505B]">{metric.label}</p>
                                 </div>
                             ))}
@@ -288,6 +298,7 @@ export default function CaseStudyShow({ caseStudy, related = [], isPreview = fal
                     onClick={() => setLightboxIdx(null)}
                 >
                     <div
+                        ref={lightboxRef}
                         className="ndc-modal-enter relative max-w-5xl w-full space-y-4"
                         onClick={(e) => e.stopPropagation()}
                     >

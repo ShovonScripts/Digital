@@ -107,6 +107,11 @@ class TrackPublicAnalytics
             $request->is('p/*') ||
             $request->is('preview/*') ||
             $request->is('newsletter/*') ||
+            $request->is('search') ||
+            $request->is('manifest.webmanifest') ||
+            $request->is('sw.js') ||
+            $request->is('offline.html') ||
+            $request->is('icons/*') ||
             $request->is('_inertia/*') ||
             $request->is('up') ||
             $request->is('health/*') ||

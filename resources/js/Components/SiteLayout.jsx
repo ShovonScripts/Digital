@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { ArrowUpRight, Menu, X, Mail, Phone, MapPin, Clock, PlayCircle } from 'lucide-react';
+import { ArrowUpRight, Menu, X, Mail, Phone, MapPin, Clock, PlayCircle, Search } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import CookieConsentBanner from './CookieConsentBanner';
+import PublicSearchModal from './PublicSearchModal';
+import BackToTopAndMobileCta from './BackToTopAndMobileCta';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 const DEFAULT_NAV_LINKS = [
     { label: 'Capabilities', href: '/capabilities' },
@@ -35,25 +38,29 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
     const { url, props } = usePage();
     const site = props.site || {};
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
     const [showCookiePrefs, setShowCookiePrefs] = useState(false);
     const ga4Configured = typeof site.ga4_measurement_id === 'string' && /^G-[A-Z0-9]{4,20}$/.test(site.ga4_measurement_id.trim());
 
+    const mobileDrawerRef = useFocusTrap(mobileOpen, {
+        onEscape: () => setMobileOpen(false),
+    });
+
     useEffect(() => {
         setMobileOpen(false);
+        setSearchOpen(false);
     }, [url]);
 
     useEffect(() => {
-        if (!mobileOpen) return;
         const onKey = (e) => {
-            if (e.key === 'Escape') setMobileOpen(false);
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setSearchOpen((v) => !v);
+            }
         };
-        document.body.style.overflow = 'hidden';
         window.addEventListener('keydown', onKey);
-        return () => {
-            document.body.style.overflow = '';
-            window.removeEventListener('keydown', onKey);
-        };
-    }, [mobileOpen]);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
 
     const isDarkHeader = headerTone === 'dark';
     const currentPath = url.split('?')[0];
@@ -146,7 +153,21 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         })}
                     </nav>
 
-                    <div className="hidden lg:flex items-center gap-4 xl:gap-5 shrink-0">
+                    <div className="hidden lg:flex items-center gap-3 xl:gap-4 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setSearchOpen(true)}
+                            aria-label="Search site (Ctrl+K)"
+                            title="Search site (Ctrl+K)"
+                            className={`ndc-press inline-flex items-center gap-2 px-2.5 h-9 rounded-[2px] border text-[12.5px] cursor-pointer ${
+                                isDarkHeader
+                                    ? 'border-white/15 bg-white/5 text-[#A1AAB5] hover:text-white hover:border-white/35'
+                                    : 'border-[#E3E6E2] bg-white/80 text-[#47505B] hover:text-obsidian hover:border-[#12352C]'
+                            }`}
+                        >
+                            <Search className="w-3.5 h-3.5 shrink-0" />
+                            <kbd className="hidden xl:inline font-mono text-[10px] opacity-80">Ctrl K</kbd>
+                        </button>
                         <a
                             href={whatsappLink}
                             target="_blank"
@@ -170,28 +191,43 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         </Link>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={() => setMobileOpen((prev) => !prev)}
-                        aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                        aria-expanded={mobileOpen}
-                        className={`ndc-press lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-[2px] border ${
-                            isDarkHeader
-                                ? 'border-white/15 text-[#F7F8F6] hover:bg-white/10'
-                                : 'border-[#E3E6E2] text-[#0E1116] hover:bg-[#ECEEEB]'
-                        }`}
-                    >
-                        {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-                    </button>
+                    <div className="flex items-center gap-2 lg:hidden">
+                        <button
+                            type="button"
+                            onClick={() => setSearchOpen(true)}
+                            aria-label="Search site"
+                            className={`ndc-press inline-flex items-center justify-center w-11 h-11 rounded-[2px] border cursor-pointer ${
+                                isDarkHeader
+                                    ? 'border-white/15 text-[#F7F8F6] hover:bg-white/10'
+                                    : 'border-[#E3E6E2] text-[#0E1116] hover:bg-[#ECEEEB]'
+                            }`}
+                        >
+                            <Search className="w-4 h-4" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setMobileOpen((prev) => !prev)}
+                            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                            aria-expanded={mobileOpen}
+                            className={`ndc-press inline-flex items-center justify-center w-11 h-11 rounded-[2px] border cursor-pointer ${
+                                isDarkHeader
+                                    ? 'border-white/15 text-[#F7F8F6] hover:bg-white/10'
+                                    : 'border-[#E3E6E2] text-[#0E1116] hover:bg-[#ECEEEB]'
+                            }`}
+                        >
+                            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                        </button>
+                    </div>
                 </div>
             </header>
 
             {mobileOpen && (
                 <div
+                    ref={mobileDrawerRef}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Mobile Navigation"
-                    className="ndc-modal-enter fixed inset-0 z-40 lg:hidden bg-[#0E1116] text-[#F7F8F6] pt-[88px] pb-8 px-6 flex flex-col justify-between overflow-y-auto"
+                    className="no-print ndc-modal-enter fixed inset-0 z-40 lg:hidden bg-[#0E1116] text-[#F7F8F6] pt-[88px] pb-8 px-6 flex flex-col justify-between overflow-y-auto"
                 >
                     <nav className="flex flex-col border-t border-white/10">
                         <Link
@@ -239,7 +275,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                 {children}
             </main>
 
-            <footer className="bg-obsidian text-[#F7F8F6] border-t border-white/10">
+            <footer className="bg-obsidian text-[#F7F8F6] border-t border-white/10 pb-20 lg:pb-0">
                 <div className="ndc-container py-16 md:py-20">
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-12 border-b border-white/10">
                         <div className="md:col-span-5 space-y-5">
@@ -373,6 +409,14 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                     </div>
                 </div>
             </footer>
+
+            <PublicSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+
+            <BackToTopAndMobileCta
+                currentPath={currentPath}
+                whatsappLink={whatsappLink}
+                ctaLabel={navCtaLabel}
+            />
 
             <CookieConsentBanner
                 ga4Configured={ga4Configured}

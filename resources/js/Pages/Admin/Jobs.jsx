@@ -2,17 +2,19 @@ import React from 'react';
 import { Head, router } from '@inertiajs/react';
 import { CheckCircle2, Mail, RotateCcw, Send, Trash2, AlertTriangle } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 
 export default function Jobs({ pendingCount = 0, queueConnection = 'database', failedJobs = [], outboundLogs = [] }) {
+    const confirm = useConfirm();
     const retryOne = (uuid) => {
         router.post(`/admin/jobs/${uuid}/retry`, {}, { preserveScroll: true });
     };
-    const retryAll = () => {
-        if (!window.confirm('Retry all failed jobs now?')) return;
+    const retryAll = async () => {
+        if (!(await confirm({ title: 'Retry Failed Jobs', message: 'Retry all failed jobs now?', confirmLabel: 'Retry All', tone: 'primary' }))) return;
         router.post('/admin/jobs/retry-all', {}, { preserveScroll: true });
     };
-    const deleteOne = (uuid) => {
-        if (!window.confirm('Delete this failed job record permanently?')) return;
+    const deleteOne = async (uuid) => {
+        if (!(await confirm({ title: 'Delete Failed Job', message: 'Delete this failed job record permanently?', confirmLabel: 'Delete' }))) return;
         router.delete(`/admin/jobs/${uuid}`, { preserveScroll: true });
     };
 

@@ -48,11 +48,31 @@
                 $siteMeta['instagram_url'] ?? null,
             ])),
         ];
+        $jsonLdFlags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+        $breadcrumbSchema = null;
+        if (! empty($seo['breadcrumbs']) && is_array($seo['breadcrumbs'])) {
+            $breadcrumbSchema = [
+                '@context' => 'https://schema.org',
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => array_values(array_map(
+                    static fn (array $crumb, int $idx): array => [
+                        '@type' => 'ListItem',
+                        'position' => $idx + 1,
+                        'name' => (string) ($crumb['name'] ?? ''),
+                        'item' => (string) ($crumb['url'] ?? url('/')),
+                    ],
+                    $seo['breadcrumbs'],
+                    array_keys($seo['breadcrumbs'])
+                )),
+            ];
+        }
     @endphp
     <title inertia>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDesc }}">
     <link rel="canonical" href="{{ $canonicalUrl }}">
     <meta name="theme-color" content="{{ $colorObsidian }}">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}">
 
     <!-- Open Graph / Social Sharing -->
     <meta property="og:site_name" content="{{ $shortName }}">
@@ -76,10 +96,12 @@
     <meta name="twitter:image" content="{{ $seoImage }}">
 
     <!-- Structured Data (JSON-LD) -->
-    @php($jsonLdFlags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
     <script type="application/ld+json">{!! json_encode($orgSchema, $jsonLdFlags) !!}</script>
     @if(!empty($seo['jsonLd']))
     <script type="application/ld+json">{!! json_encode($seo['jsonLd'], $jsonLdFlags) !!}</script>
+    @endif
+    @if($breadcrumbSchema)
+    <script type="application/ld+json">{!! json_encode($breadcrumbSchema, $jsonLdFlags) !!}</script>
     @endif
 
     <!-- Favicon (custom uploaded PNG/WebP/ICO or minimal inline geometric SVG) -->
@@ -140,6 +162,15 @@
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
         gtag('config', @json($ga4Id));
+    </script>
+    @endif
+    @if(! request()->is('admin') && ! request()->is('admin/*') && ! request()->is('p/*') && ! request()->is('preview/*'))
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+            }, { once: true });
+        }
     </script>
     @endif
     @inertiaHead

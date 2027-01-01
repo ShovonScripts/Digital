@@ -5,6 +5,8 @@ import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import AppErrorBoundary from './Components/AppErrorBoundary';
+import ToastProvider from './Components/ToastProvider';
+import { ConfirmDialogProvider } from './Components/ConfirmDialog';
 import { installGlobalErrorHandlers } from './lib/errorReporter';
 
 installGlobalErrorHandlers();
@@ -18,7 +20,11 @@ createInertiaApp({
         const root = createRoot(el);
         root.render(
             <AppErrorBoundary>
-                <App {...props} />
+                <ToastProvider>
+                    <ConfirmDialogProvider>
+                        <App {...props} />
+                    </ConfirmDialogProvider>
+                </ToastProvider>
             </AppErrorBoundary>
         );
     },

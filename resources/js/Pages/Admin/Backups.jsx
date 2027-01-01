@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { Archive, Download, Play, Trash2 } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 
 function formatBytes(bytes) {
     const n = Number(bytes || 0);
@@ -11,6 +12,7 @@ function formatBytes(bytes) {
 }
 
 export default function Backups({ backups = [], zipAvailable = true }) {
+    const confirm = useConfirm();
     const [running, setRunning] = useState(false);
 
     const runNow = () => {
@@ -21,8 +23,8 @@ export default function Backups({ backups = [], zipAvailable = true }) {
         });
     };
 
-    const remove = (filename) => {
-        if (!window.confirm(`Delete backup archive ${filename}?`)) return;
+    const remove = async (filename) => {
+        if (!(await confirm({ title: 'Delete Backup Archive', message: `Delete backup archive ${filename}?`, confirmLabel: 'Delete' }))) return;
         router.delete(`/admin/backups/${encodeURIComponent(filename)}`, { preserveScroll: true });
     };
 

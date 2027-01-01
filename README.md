@@ -63,6 +63,15 @@ Built-in BotFather integration for real-time website visibility without slowing 
 - **Admin Command Palette (`Ctrl+K`) & Notification Bell:** RBAC-filtered quick search (`GET /admin/quick-search`) and unread/actionable notifications summary (`GET /admin/notifications-summary`) inside the Admin utility bar.
 - **GitHub Actions CI (`.github/workflows/ci.yml`):** Automatically runs `npm ci`, `npm run build`, `./vendor/bin/pint --test`, and `php artisan test` on every push and PR to `main`.
 
+### 6. Modern UI/UX & Accessibility
+- **Global Toast & Accessible Confirm Dialogs:** Root `ToastProvider` (`aria-live="polite"`, pause-on-hover, action support) and nested-safe `ConfirmDialogProvider` replacing all native `window.confirm()` prompts across Admin pages and modals.
+- **Public Site Search (`Ctrl+K` / Header Icon):** Throttled `GET /search` API (`PublicSearchController`, excluded from analytics tracking) searching published capabilities, case blueprints, insights, and FAQs with keyboard navigation.
+- **Editorial Reading Experience:** Fixed `ReadingProgressBar`, sticky desktop & mobile `TableOfContents` (`IntersectionObserver` active tracking), heading anchor links, `A- / A / A+` reader text-size toggle, and native `ShareBar` (`navigator.share`, LinkedIn, X, WhatsApp, Copy Link, Print).
+- **Navigation, Conversion & Motion:** Unified `Breadcrumbs` + server-side `BreadcrumbList` JSON-LD across all public subpages, floating Back-to-Top button, mobile sticky CTA bar (`Book Audit` + `WhatsApp`), animated KPI counters (`AnimatedMetric`), CSS `@view-transition`, and clean `@media print` stylesheet.
+- **Audit Funnel & Editor Draft UX:** Debounced `localStorage` draft auto-save/restore/clear in both the Strategy Audit form and new Admin Insights articles, plus downloadable `.ics` follow-up calendar reminders.
+- **PWA & Offline Fallback:** Installable `manifest.webmanifest`, generated `192×192` / `512×512` PNG icons, `offline.html`, and strict network-only-for-private-routes `sw.js` with `manifest-src 'self'` & `worker-src 'self'` CSP directives.
+- **Keyboard Focus Traps:** Stack-aware `useFocusTrap` across drawers, lightboxes, search palettes, video players, and confirmation dialogs.
+
 ---
 
 ## Local Setup (XAMPP MySQL / MariaDB)
@@ -133,7 +142,7 @@ Built-in BotFather integration for real-time website visibility without slowing 
 ## Quality Checks & Verification
 
 ```bash
-php artisan test          # 84 passed
+php artisan test          # 87 passed
 ./vendor/bin/pint --test  # Laravel Pint style check passed
 npm run build             # Vite production bundle
 ```

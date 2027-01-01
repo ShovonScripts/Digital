@@ -77,6 +77,10 @@ class InsightController extends Controller
                 'image' => $defaultOg,
                 'type' => 'website',
                 'canonical' => url('/insights'),
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'Insights', 'url' => url('/insights')],
+                ],
             ],
         ]);
     }
@@ -138,6 +142,14 @@ class InsightController extends Controller
                 'modified_time' => $modifiedIso,
                 'author' => $authorName,
                 'jsonLd' => $articleJsonLd,
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'Insights', 'url' => url('/insights')],
+                    ...(! empty($post['category']['name']) && ! empty($post['category']['slug'])
+                        ? [['name' => $post['category']['name'], 'url' => url('/insights?category='.rawurlencode($post['category']['slug']))]]
+                        : []),
+                    ['name' => $post['title'], 'url' => $canonical],
+                ],
             ],
         ]);
     }

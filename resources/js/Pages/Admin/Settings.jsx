@@ -16,6 +16,7 @@ import {
     Upload,
 } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 
 const MEDIA_SLOTS = [
     {
@@ -275,6 +276,7 @@ const TABS = [
 ];
 
 function MediaSlotCard({ slot, currentUrl }) {
+    const confirm = useConfirm();
     const form = useForm({ slot: slot.key, file: null });
 
     const submitUpload = (e) => {
@@ -287,8 +289,8 @@ function MediaSlotCard({ slot, currentUrl }) {
         });
     };
 
-    const resetAsset = () => {
-        if (!window.confirm(`Reset "${slot.label}" to default?`)) return;
+    const resetAsset = async () => {
+        if (!(await confirm({ title: 'Reset Media Slot', message: `Reset "${slot.label}" to default?`, confirmLabel: 'Reset' }))) return;
         router.delete('/admin/settings/media', {
             data: { slot: slot.key },
             preserveScroll: true,

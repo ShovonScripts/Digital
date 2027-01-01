@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { Download, MailCheck, Search, Trash2 } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 import AdminPagination from '../../Components/Admin/AdminPagination';
 
 export default function Newsletter({ subscribers, filters = {}, stats = {} }) {
+    const confirm = useConfirm();
     const [search, setSearch] = useState(filters.search || '');
     const items = subscribers?.data || [];
 
@@ -19,8 +21,8 @@ export default function Newsletter({ subscribers, filters = {}, stats = {} }) {
         );
     };
 
-    const remove = (sub) => {
-        if (!window.confirm(`Remove subscriber ${sub.email}?`)) return;
+    const remove = async (sub) => {
+        if (!(await confirm({ title: 'Remove Subscriber', message: `Remove subscriber ${sub.email}?`, confirmLabel: 'Remove' }))) return;
         router.delete(`/admin/newsletter/${sub.id}`, { preserveScroll: true });
     };
 

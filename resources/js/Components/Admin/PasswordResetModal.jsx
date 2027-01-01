@@ -1,22 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { KeyRound, Mail, X } from 'lucide-react';
+import { useConfirm } from '../ConfirmDialog';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export default function PasswordResetModal({ targetUser, onClose }) {
+    const confirm = useConfirm();
+    const trapRef = useFocusTrap(true, { onEscape: onClose });
     const { data, setData, patch, processing, errors, reset } = useForm({
         password: '',
         password_confirmation: '',
     });
     const [sendingLink, setSendingLink] = useState(false);
     const [linkError, setLinkError] = useState('');
-
-    useEffect(() => {
-        const onKey = (e) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
 
     const handleDirectReset = (e) => {
         e.preventDefault();
@@ -29,8 +25,8 @@ export default function PasswordResetModal({ targetUser, onClose }) {
         });
     };
 
-    const handleSendLink = () => {
-        if (!window.confirm(`Send a password recovery link email to ${targetUser.email}?`)) return;
+    const handleSendLink = async () => {
+        if (!(await confirm({ title: 'Send Recovery Link', message: `Send a password recovery link email to ${targetUser.email}?`, confirmLabel: 'Send Email', tone: 'primary' }))) return;
         setLinkError('');
         setSendingLink(true);
         router.post(
@@ -57,6 +53,7 @@ export default function PasswordResetModal({ targetUser, onClose }) {
             onClick={onClose}
         >
             <div
+                ref={trapRef}
                 className="ndc-modal-enter w-full max-w-md bg-white border border-[#E3E6E2] p-6 md:p-8 space-y-5 shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
             >

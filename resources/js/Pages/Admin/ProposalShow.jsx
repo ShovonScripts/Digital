@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Check, Copy, CreditCard, Download, ExternalLink, Link2, Lock, Plus, Printer, Save, Send, Trash2 } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 import RichContent from '../../Components/RichContent';
 import { formatMoney } from '../../lib/formatters';
 
@@ -16,6 +17,7 @@ export default function ProposalShow({
     canClone = false,
     canDelete = false,
 }) {
+    const confirm = useConfirm();
     const [copiedLink, setCopiedLink] = React.useState(false);
     const payForm = useForm({ stripe_payment_url: proposal.stripe_payment_url || '' });
     const form = useForm({
@@ -56,8 +58,8 @@ export default function ProposalShow({
         form.patch(`/admin/proposals/${proposal.id}`, { preserveScroll: true });
     };
 
-    const sendProposal = () => {
-        if (!window.confirm(`Lock ${proposal.proposal_number} and mark it Sent to Client? Sent proposals become immutable.`)) return;
+    const sendProposal = async () => {
+        if (!(await confirm({ title: 'Send & Lock Proposal', message: `Lock ${proposal.proposal_number} and mark it Sent to Client? Sent proposals become immutable.`, confirmLabel: 'Lock & Send', tone: 'primary' }))) return;
         router.post(`/admin/proposals/${proposal.id}/send`);
     };
 
@@ -65,8 +67,8 @@ export default function ProposalShow({
         router.post(`/admin/proposals/${proposal.id}/clone-version`);
     };
 
-    const deleteProposal = () => {
-        if (!window.confirm(`Archive proposal ${proposal.proposal_number}?`)) return;
+    const deleteProposal = async () => {
+        if (!(await confirm({ title: 'Archive Proposal', message: `Archive proposal ${proposal.proposal_number}?`, confirmLabel: 'Archive' }))) return;
         router.delete(`/admin/proposals/${proposal.id}`);
     };
 
@@ -186,8 +188,8 @@ export default function ProposalShow({
                                 {(canSend || canClone) && (
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            if (window.confirm('Revoke this client link? Previously shared URLs will stop working.')) {
+                                        onClick={async () => {
+                                            if (await confirm({ title: 'Revoke Client Link', message: 'Revoke this client link? Previously shared URLs will stop working.', confirmLabel: 'Revoke Link' })) {
                                                 router.delete(`/admin/proposals/${proposal.id}/share-link`, { preserveScroll: true });
                                             }
                                         }}

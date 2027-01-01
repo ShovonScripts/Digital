@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import BrandLogo from '../../Components/BrandLogo';
 import CommandPalette from '../../Components/Admin/CommandPalette';
+import { toast } from '../../lib/toast';
 
 const ALL_INTERNAL = ['super_admin', 'consultant', 'project_manager', 'finance', 'editor'];
 
@@ -94,6 +95,15 @@ export default function AdminLayout({ title, subtitle, children }) {
     const [bellOpen, setBellOpen] = useState(false);
     const [notif, setNotif] = useState({ total: 0, items: [] });
     const bellRef = useRef(null);
+    const lastFlashRef = useRef('');
+
+    useEffect(() => {
+        const key = `${url}|${flash.success || ''}|${flash.error || ''}`;
+        if (key === lastFlashRef.current) return;
+        lastFlashRef.current = key;
+        if (flash.success) toast.success(flash.success);
+        else if (flash.error) toast.error(flash.error);
+    }, [flash.success, flash.error, url]);
 
     const role = user?.role || 'editor';
     const visibleGroups = NAV_GROUPS.map((group) => ({

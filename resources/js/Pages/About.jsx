@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, ChevronDown, ShieldCheck, Globe, FileCheck } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
+import Breadcrumbs from '../Components/Breadcrumbs';
 
 export default function About({ services = [], faqs = [] }) {
     const { props } = usePage();
@@ -53,6 +54,7 @@ export default function About({ services = [], faqs = [] }) {
             <section className="bg-obsidian text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
                 <div className="ndc-container grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
                     <div className="lg:col-span-7 space-y-6">
+                        <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'About & Governance' }]} tone="dark" />
                         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brass">
                             {heroEyebrow}
                         </p>

@@ -4,6 +4,7 @@ import { ArrowUpRight, BookOpen, Clock, Loader2, Search, Tag, X } from 'lucide-r
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
 import NewsletterSignup from '../Components/NewsletterSignup';
+import Breadcrumbs from '../Components/Breadcrumbs';
 import { InsightCardsSkeleton } from '../Components/Skeletons';
 import { ErrorBanner } from '../Components/AsyncState';
 import { useDebouncedSearch } from '../hooks/useDebouncedSearch';
@@ -66,6 +67,7 @@ export default function Insights({ posts, categories = [], availableTags = [], f
             <section className="bg-obsidian text-[#F7F8F6] border-b border-white/10">
                 <div className="ndc-container py-20 md:py-28">
                     <div className="max-w-3xl space-y-6">
+                        <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Insights' }]} tone="dark" />
                         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brass">
                             {eyebrow}
                         </p>

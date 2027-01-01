@@ -202,6 +202,27 @@
     animation: ndcPanelFade 240ms var(--ease-out) both;
 }
 
+/* Toast entrance */
+@keyframes ndcToastIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.ndc-toast-enter {
+    animation: ndcToastIn 200ms var(--ease-out) both;
+}
+
+/* Native Cross-Document View Transitions (progressive enhancement) */
+@view-transition {
+    navigation: auto;
+}
+
 /* Smooth CSS grid-row accordion */
 .ndc-accordion-body {
     display: grid;
@@ -249,6 +270,7 @@
     .ndc-hero-enter,
     .ndc-modal-enter,
     .ndc-panel-enter,
+    .ndc-toast-enter,
     .ndc-skeleton,
     .ndc-skeleton-dark {
         animation: none !important;
@@ -267,11 +289,51 @@
     .group:hover .ndc-img-zoom {
         transform: none !important;
     }
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
 }
 
 @media (prefers-reduced-transparency: reduce) {
     header,
     .ndc-glass {
         backdrop-filter: none !important;
+    }
+}
+
+/* Clean Editorial Print Stylesheet */
+@media print {
+    header,
+    footer,
+    .no-print {
+        display: none !important;
+    }
+    body,
+    main,
+    article,
+    section {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+    }
+    main {
+        padding: 0 !important;
+    }
+    h1, h2, h3 {
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+    figure,
+    blockquote,
+    pre,
+    img {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    a {
+        color: #000000 !important;
+        text-decoration: underline !important;
     }
 }

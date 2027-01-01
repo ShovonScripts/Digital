@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Check, Copy, Image as ImageIcon, Trash2, Upload } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 
 function formatBytes(bytes) {
     const n = Number(bytes || 0);
@@ -11,6 +12,7 @@ function formatBytes(bytes) {
 }
 
 export default function MediaLibrary({ files = [], stats = {} }) {
+    const confirm = useConfirm();
     const [filter, setFilter] = useState('all');
     const [copiedUrl, setCopiedUrl] = useState('');
     const form = useForm({ file: null });
@@ -41,8 +43,8 @@ export default function MediaLibrary({ files = [], stats = {} }) {
         }
     };
 
-    const remove = (file) => {
-        if (!window.confirm(`Delete unused image "${file.filename}" and its responsive variants?`)) return;
+    const remove = async (file) => {
+        if (!(await confirm({ title: 'Delete Image Asset', message: `Delete unused image "${file.filename}" and its responsive variants?`, confirmLabel: 'Delete' }))) return;
         router.delete('/admin/media', {
             data: { path: file.path },
             preserveScroll: true,

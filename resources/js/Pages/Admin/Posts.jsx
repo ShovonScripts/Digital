@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     Archive,
@@ -18,6 +18,10 @@ import {
     X,
 } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
+import { toast } from '../../lib/toast';
+
+const POST_DRAFT_KEY = 'ndc_admin_post_draft_v1';
 import { ArticlePreviewSkeleton, ListRowsSkeleton } from '../../Components/Skeletons';
 import { EmptyState, ErrorBanner } from '../../Components/AsyncState';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch';
@@ -76,6 +80,7 @@ export default function Posts({
     counts = {},
     trashedCount = 0,
 }) {
+    const confirm = useConfirm();
     const [editing, setEditing] = useState(null);
     const [showForm, setShowForm] = useState(false);
     const [showCategories, setShowCategories] = useState(false);
@@ -104,7 +109,26 @@ export default function Posts({
     const openCreate = () => {
         setEditing(null);
         setPreviewMode(false);
-        form.setData(emptyPostForm(defaultAuthorId));
+        const base = emptyPostForm(defaultAuthorId);
+        try {
+            const raw = localStorage.getItem(POST_DRAFT_KEY);
+            if (raw) {
+                const draft = JSON.parse(raw);
+                if (draft && typeof draft === 'object' && (draft.title || draft.content)) {
+                    Object.assign(base, {
+                        title: String(draft.title || ''),
+                        slug: String(draft.slug || ''),
+                        excerpt: String(draft.excerpt || ''),
+                        content: String(draft.content || ''),
+                        tags: String(draft.tags || ''),
+                    });
+                    toast.info('Unsaved article draft restored.');
+                }
+            }
+        } catch {
+            // ignore corrupted draft
+        }
+        form.setData(base);
         form.clearErrors();
         setShowForm(true);
     };
@@ -158,13 +182,45 @@ export default function Posts({
         }, 0);
     };
 
+    useEffect(() => {
+        if (!showForm || editing) return;
+        const timer = setTimeout(() => {
+            try {
+                if (form.data.title.trim() || form.data.content.trim()) {
+                    localStorage.setItem(
+                        POST_DRAFT_KEY,
+                        JSON.stringify({
+                            title: form.data.title,
+                            slug: form.data.slug,
+                            excerpt: form.data.excerpt,
+                            content: form.data.content,
+                            tags: form.data.tags,
+                        })
+                    );
+                }
+            } catch {
+                // ignore storage errors
+            }
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [showForm, editing, form.data.title, form.data.slug, form.data.excerpt, form.data.content, form.data.tags]);
+
     const submitPost = (e) => {
         e.preventDefault();
         const url = editing ? `/admin/insights/${editing.id}` : '/admin/insights';
         form.post(url, {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => closeForm(),
+            onSuccess: () => {
+                if (!editing) {
+                    try {
+                        localStorage.removeItem(POST_DRAFT_KEY);
+                    } catch {
+                        // ignore
+                    }
+                }
+                closeForm();
+            },
         });
     };
 
@@ -180,8 +236,8 @@ export default function Posts({
         triggerFilter(overrides);
     };
 
-    const handleDelete = (post) => {
-        if (!window.confirm(`Archive article "${post.title}"?`)) return;
+    const handleDelete = async (post) => {
+        if (!(await confirm({ title: 'Archive Article', message: `Archive article "${post.title}"?`, confirmLabel: 'Archive' }))) return;
         router.delete(`/admin/insights/${post.id}`, { preserveScroll: true });
     };
 
@@ -189,8 +245,8 @@ export default function Posts({
         router.post(`/admin/insights/${post.id}/restore`, {}, { preserveScroll: true });
     };
 
-    const handleDeleteCategory = (cat) => {
-        if (!window.confirm(`Remove category "${cat.name}"? Existing articles will remain intact.`)) return;
+    const handleDeleteCategory = async (cat) => {
+        if (!(await confirm({ title: 'Remove Category', message: `Remove category "${cat.name}"? Existing articles will remain intact.`, confirmLabel: 'Remove' }))) return;
         router.delete(`/admin/insights/categories/${cat.id}`, { preserveScroll: true });
     };
 

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { slugifyHeading } from '../lib/slugify';
 
 function isSafeHref(url) {
     if (!url || typeof url !== 'string') return false;
@@ -85,6 +86,7 @@ function renderInline(text, keyPrefix = 'in') {
 function parseBlocks(content) {
     const lines = String(content || '').replace(/\r\n?/g, '\n').split('\n');
     const blocks = [];
+    const seenHeadingIds = new Map();
     let i = 0;
 
     while (i < lines.length) {
@@ -125,22 +127,43 @@ function parseBlocks(content) {
         if (headingMatch) {
             const level = headingMatch[1].length;
             const text = headingMatch[2];
+            const plain = text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*]/g, '').trim();
+            const baseId = slugifyHeading(plain, `section-${blocks.length + 1}`);
+            const seenCount = seenHeadingIds.get(baseId) || 0;
+            seenHeadingIds.set(baseId, seenCount + 1);
+            const headingId = seenCount === 0 ? baseId : `${baseId}-${seenCount + 1}`;
             if (level <= 2) {
                 blocks.push(
                     <h2
                         key={`h2-${blocks.length}`}
-                        className="font-display text-2xl md:text-[30px] text-[#0E1116] leading-snug tracking-[-0.015em] mt-10 mb-4"
+                        id={headingId}
+                        className="group scroll-mt-28 font-display text-2xl md:text-[30px] text-[#0E1116] leading-snug tracking-[-0.015em] mt-10 mb-4"
                     >
                         {renderInline(text, `h2-${blocks.length}`)}
+                        <a
+                            href={`#${headingId}`}
+                            aria-label={`Link to section ${plain}`}
+                            className="no-print ml-2 text-[#C6923A] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity font-sans text-lg align-middle"
+                        >
+                            #
+                        </a>
                     </h2>
                 );
             } else {
                 blocks.push(
                     <h3
                         key={`h3-${blocks.length}`}
-                        className="font-display text-xl md:text-2xl text-[#0E1116] leading-snug mt-8 mb-3"
+                        id={headingId}
+                        className="group scroll-mt-28 font-display text-xl md:text-2xl text-[#0E1116] leading-snug mt-8 mb-3"
                     >
                         {renderInline(text, `h3-${blocks.length}`)}
+                        <a
+                            href={`#${headingId}`}
+                            aria-label={`Link to section ${plain}`}
+                            className="no-print ml-2 text-[#C6923A] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity font-sans text-base align-middle"
+                        >
+                            #
+                        </a>
                     </h3>
                 );
             }

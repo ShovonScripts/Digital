@@ -3,6 +3,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { Mail, Phone, MapPin, Clock, ShieldCheck } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import AuditFunnelForm from '../Components/AuditFunnelForm';
+import Breadcrumbs from '../Components/Breadcrumbs';
 
 const DEFAULT_NEXT_STEPS = [
     'Instant unique NDC- tracking reference.',
@@ -42,6 +43,7 @@ export default function Audit({ services = [], engagementModels = [], preselecte
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-14 md:py-20 border-b border-white/10">
                 <div className="ndc-container space-y-4">
+                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Book Strategy Audit' }]} tone="dark" />
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
                         {eyebrow}
                     </p>

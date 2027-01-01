@@ -1,6 +1,48 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, MessageSquare } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarPlus, Check, CheckCircle2, Copy, MessageSquare, RotateCcw } from 'lucide-react';
+import { toast } from '../lib/toast';
+
+const DRAFT_STORAGE_KEY = 'ndc_audit_draft_v1';
+
+function escapeIcsText(val) {
+    return String(val || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r?\n/g, '\\n');
+}
+
+function downloadFollowUpIcs(referenceCode, companyName) {
+    const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const end = new Date(start.getTime() + 30 * 60 * 1000);
+    const fmt = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const safeRef = String(referenceCode || 'NDC').replace(/[^A-Za-z0-9-]/g, '');
+    const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Nasir Digital Consultancy//Strategy Audit//EN',
+        'BEGIN:VEVENT',
+        `UID:${safeRef}@ndc-agency.co.uk`,
+        `DTSTAMP:${fmt(new Date())}`,
+        `DTSTART:${fmt(start)}`,
+        `DTEND:${fmt(end)}`,
+        `SUMMARY:${escapeIcsText(`NDC Strategy Audit Follow-Up (${safeRef})`)}`,
+        `DESCRIPTION:${escapeIcsText(`Expected senior consultant follow-up from ${companyName} for Strategy Audit reference ${safeRef}.`)}`,
+        'END:VEVENT',
+        'END:VCALENDAR',
+    ];
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ndc-audit-${safeRef}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success('Calendar reminder downloaded.');
+}
 
 const DEFAULT_DISCIPLINES = [
     'Strategic Business Consultancy',
@@ -110,6 +152,8 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
     const [step, setStep] = useState(1);
     const [stepError, setStepError] = useState('');
     const [copied, setCopied] = useState(false);
+    const [draftRestored, setDraftRestored] = useState(false);
+    const draftHydratedRef = useRef(false);
     const turnstileContainerRef = useRef(null);
     const turnstileWidgetIdRef = useRef(null);
 
@@ -129,6 +173,111 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
         cf_turnstile_response: '',
         _form_started_at: Date.now(),
     });
+
+    // Restore draft from localStorage once on mount (if no preselected preset overrides it)
+    useEffect(() => {
+        if (flash.reference_code) {
+            try {
+                localStorage.removeItem(DRAFT_STORAGE_KEY);
+            } catch {
+                // ignore storage errors
+            }
+            draftHydratedRef.current = true;
+            return;
+        }
+        try {
+            const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+            if (!raw) {
+                draftHydratedRef.current = true;
+                return;
+            }
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                const hasContent =
+                    (typeof parsed.brief === 'string' && parsed.brief.trim().length > 0) ||
+                    (typeof parsed.full_name === 'string' && parsed.full_name.trim().length > 0) ||
+                    (typeof parsed.email === 'string' && parsed.email.trim().length > 0);
+                if (hasContent && !preselectedService && !preselectedModel) {
+                    setData((prev) => ({
+                        ...prev,
+                        full_name: typeof parsed.full_name === 'string' ? parsed.full_name : prev.full_name,
+                        email: typeof parsed.email === 'string' ? parsed.email : prev.email,
+                        company_name: typeof parsed.company_name === 'string' ? parsed.company_name : prev.company_name,
+                        website_url: typeof parsed.website_url === 'string' ? parsed.website_url : prev.website_url,
+                        whatsapp_phone: typeof parsed.whatsapp_phone === 'string' ? parsed.whatsapp_phone : prev.whatsapp_phone,
+                        business_stage: BUSINESS_STAGES.includes(parsed.business_stage) ? parsed.business_stage : prev.business_stage,
+                        selected_disciplines: Array.isArray(parsed.selected_disciplines) && parsed.selected_disciplines.length > 0
+                            ? parsed.selected_disciplines.filter((d) => DISCIPLINES.includes(d))
+                            : prev.selected_disciplines,
+                        budget_tier: BUDGET_TIERS.includes(parsed.budget_tier) ? parsed.budget_tier : prev.budget_tier,
+                        timeline: TIMELINES.includes(parsed.timeline) ? parsed.timeline : prev.timeline,
+                        brief: typeof parsed.brief === 'string' ? parsed.brief : prev.brief,
+                        preferred_channel: ['email', 'whatsapp', 'call'].includes(parsed.preferred_channel)
+                            ? parsed.preferred_channel
+                            : prev.preferred_channel,
+                    }));
+                    setDraftRestored(true);
+                }
+            }
+        } catch {
+            // ignore corrupted draft
+        } finally {
+            draftHydratedRef.current = true;
+        }
+    }, []);
+
+    // Debounced auto-save draft (excludes honeypot, captcha token & form timer)
+    useEffect(() => {
+        if (!draftHydratedRef.current || flash.reference_code) return;
+        const timer = setTimeout(() => {
+            try {
+                const payload = {
+                    full_name: data.full_name,
+                    email: data.email,
+                    company_name: data.company_name,
+                    website_url: data.website_url,
+                    whatsapp_phone: data.whatsapp_phone,
+                    business_stage: data.business_stage,
+                    selected_disciplines: data.selected_disciplines,
+                    budget_tier: data.budget_tier,
+                    timeline: data.timeline,
+                    brief: data.brief,
+                    preferred_channel: data.preferred_channel,
+                };
+                if (payload.brief.trim() || payload.full_name.trim() || payload.email.trim()) {
+                    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+                }
+            } catch {
+                // ignore quota/private mode errors
+            }
+        }, 450);
+        return () => clearTimeout(timer);
+    }, [
+        data.full_name,
+        data.email,
+        data.company_name,
+        data.website_url,
+        data.whatsapp_phone,
+        data.business_stage,
+        data.selected_disciplines,
+        data.budget_tier,
+        data.timeline,
+        data.brief,
+        data.preferred_channel,
+        flash.reference_code,
+    ]);
+
+    const clearDraft = () => {
+        try {
+            localStorage.removeItem(DRAFT_STORAGE_KEY);
+        } catch {
+            // ignore storage errors
+        }
+        reset();
+        setStep(1);
+        setDraftRestored(false);
+        toast.info('Saved draft cleared.');
+    };
 
     useEffect(() => {
         if (!turnstileSiteKey || step !== 3 || !turnstileContainerRef.current) return;
@@ -217,7 +366,14 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
         post('/audit', {
             preserveScroll: true,
             onSuccess: () => {
+                try {
+                    localStorage.removeItem(DRAFT_STORAGE_KEY);
+                } catch {
+                    // ignore
+                }
+                setDraftRestored(false);
                 reset('brief', 'company_fax', 'cf_turnstile_response');
+                toast.success('Strategy Audit brief submitted.');
             },
             onError: (errs) => {
                 if (window.turnstile && turnstileWidgetIdRef.current !== null) {
@@ -239,6 +395,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
         try {
             await navigator.clipboard.writeText(code);
             setCopied(true);
+            toast.success(`Reference code ${code} copied.`);
             setTimeout(() => setCopied(false), 2000);
         } catch {
             // clipboard unavailable in restricted context
@@ -287,7 +444,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                     </button>
                 </div>
 
-                <div className="pt-2 flex flex-col sm:flex-row gap-3">
+                <div className="pt-2 flex flex-col sm:flex-row flex-wrap gap-3">
                     <a
                         href={`${whatsappLink}${whatsappLink.includes('?') ? '&' : '?'}text=${whatsappMsg}`}
                         target="_blank"
@@ -297,6 +454,14 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                         <MessageSquare className="w-4 h-4" />
                         Fast-track on WhatsApp
                     </a>
+                    <button
+                        type="button"
+                        onClick={() => downloadFollowUpIcs(flash.reference_code, site.short_name || 'Nasir Digital Consultancy')}
+                        className="ndc-press inline-flex items-center justify-center gap-2 border border-[#12352C] text-[#12352C] bg-white px-5 py-3 rounded-[2px] text-[14px] font-semibold hover:bg-[#EDF5F1] cursor-pointer"
+                    >
+                        <CalendarPlus className="w-4 h-4" />
+                        Add Reminder (.ics)
+                    </button>
                     <button
                         type="button"
                         onClick={() => window.location.reload()}
@@ -331,8 +496,29 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                 </div>
             )}
 
-            {/* Step Indicator */}
-            <div className="flex items-center gap-3 border-b border-[#E3E6E2] pb-6">
+            {draftRestored && (
+                <div className="bg-[#EDF5F1] border border-[#B7D4C6] px-4 py-2.5 flex items-center justify-between gap-3 text-[13px] text-[#12352C]">
+                    <span>Your previous draft was restored automatically.</span>
+                    <button
+                        type="button"
+                        onClick={clearDraft}
+                        className="inline-flex items-center gap-1 font-semibold underline hover:text-[#0D2821] cursor-pointer shrink-0"
+                    >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Clear draft
+                    </button>
+                </div>
+            )}
+
+            {/* Step Indicator + Progress Bar */}
+            <div className="space-y-4 border-b border-[#E3E6E2] pb-6">
+            <div className="w-full h-1 bg-[#ECEEEB] rounded-full overflow-hidden" aria-hidden="true">
+                <div
+                    className="h-full bg-[#C6923A] transition-[width] duration-300 ease-out"
+                    style={{ width: `${Math.round((step / 3) * 100)}%` }}
+                />
+            </div>
+            <div className="flex items-center gap-3">
                 {[
                     { num: 1, label: 'Scope' },
                     { num: 2, label: 'Context' },
@@ -372,6 +558,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                         </React.Fragment>
                     );
                 })}
+            </div>
             </div>
 
             {(stepError || errors.company_fax || errors._form_started_at || errors.cf_turnstile_response) && (

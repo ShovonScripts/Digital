@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2, Save, Edit3, X } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 import OptimisticNotice from '../../Components/OptimisticNotice';
 import { EmptyState } from '../../Components/AsyncState';
 import { useOptimisticList } from '../../hooks/useOptimisticList';
@@ -104,6 +105,7 @@ function FaqEditCard({ faq, onCancel }) {
 }
 
 export default function Faqs({ faqs = [] }) {
+    const confirm = useConfirm();
     const [showNew, setShowNew] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -153,8 +155,8 @@ export default function Faqs({ faqs = [] }) {
         );
     };
 
-    const handleDelete = (faq) => {
-        if (!window.confirm(`Delete FAQ: "${faq.question}"?`)) return;
+    const handleDelete = async (faq) => {
+        if (!(await confirm({ title: 'Delete FAQ', message: `Delete FAQ: "${faq.question}"?`, confirmLabel: 'Delete' }))) return;
         setNotice(null);
         removeItem(
             faq.id,

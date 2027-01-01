@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { X, ExternalLink, Play } from 'lucide-react';
 import OptimizedImage from './OptimizedImage';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 function parseVideoUrl(url) {
     if (!url || !/^https?:\/\//i.test(url.trim())) return { type: 'none' };
@@ -36,18 +37,7 @@ function parseVideoUrl(url) {
 }
 
 export default function VideoModal({ isOpen, onClose, title, videoUrl, poster }) {
-    useEffect(() => {
-        if (!isOpen) return;
-        const onKey = (e) => {
-            if (e.key === 'Escape') onClose();
-        };
-        document.body.style.overflow = 'hidden';
-        window.addEventListener('keydown', onKey);
-        return () => {
-            document.body.style.overflow = '';
-            window.removeEventListener('keydown', onKey);
-        };
-    }, [isOpen, onClose]);
+    const trapRef = useFocusTrap(isOpen, { onEscape: onClose });
 
     if (!isOpen) return null;
 
@@ -62,6 +52,7 @@ export default function VideoModal({ isOpen, onClose, title, videoUrl, poster })
             onClick={onClose}
         >
             <div
+                ref={trapRef}
                 className="ndc-modal-enter relative w-full max-w-4xl bg-[#0E1116] border border-white/15 rounded-[3px] overflow-hidden shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
             >

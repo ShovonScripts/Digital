@@ -29,6 +29,7 @@ use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PreviewController;
 use App\Http\Controllers\PublicProposalController;
+use App\Http\Controllers\PublicSearchController;
 use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 
@@ -59,6 +60,7 @@ Route::middleware('throttle:public-read')->group(function () {
 Route::middleware('throttle:public-search')->group(function () {
     Route::get('/work', [PageController::class, 'work'])->name('work');
     Route::get('/insights', [InsightController::class, 'index'])->name('insights.index');
+    Route::get('/search', [PublicSearchController::class, 'index'])->name('search');
 });
 
 Route::post('/audit', [ConsultationController::class, 'store'])

@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Trash2, Edit3, X, RotateCcw, Images, FolderPlus, Save } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 import OptimizedImage from '../../Components/OptimizedImage';
 import OptimisticNotice from '../../Components/OptimisticNotice';
 import { ModalSkeleton } from '../../Components/Skeletons';
@@ -39,6 +40,7 @@ const EMPTY_FORM = {
 };
 
 function WorkCategoryManager({ categories = [], onClose }) {
+    const confirm = useConfirm();
     const createForm = useForm({ name: '', short_label: '', slug: '', description: '', sort_order: categories.length + 1 });
     const [editingCat, setEditingCat] = useState(null);
     const editForm = useForm({ name: '', short_label: '', description: '', sort_order: 1 });
@@ -70,8 +72,8 @@ function WorkCategoryManager({ categories = [], onClose }) {
         });
     };
 
-    const deleteCat = (cat) => {
-        if (!window.confirm(`Delete work category "${cat.name}"?`)) return;
+    const deleteCat = async (cat) => {
+        if (!(await confirm({ title: 'Delete Work Category', message: `Delete work category "${cat.name}"?`, confirmLabel: 'Delete' }))) return;
         router.delete(`/admin/work/categories/${cat.id}`, { preserveScroll: true });
     };
 
@@ -218,6 +220,7 @@ function WorkCategoryManager({ categories = [], onClose }) {
 }
 
 export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTrashed = false, staticThumbnails = [], workCategories = [] }) {
+    const confirm = useConfirm();
     const [editingId, setEditingId] = useState(null);
     const [showForm, setShowForm] = useState(false);
     const [showCategories, setShowCategories] = useState(false);
@@ -352,8 +355,8 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
         );
     };
 
-    const handleDelete = (item) => {
-        if (!window.confirm(`Archive "${item.title}"?`)) return;
+    const handleDelete = async (item) => {
+        if (!(await confirm({ title: 'Archive Case Study', message: `Archive "${item.title}"?`, confirmLabel: 'Archive' }))) return;
         setNotice(null);
         setLocalTrashedCount((c) => c + 1);
         removeItem(

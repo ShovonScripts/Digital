@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { Search, Loader2, Trash2, Save, ExternalLink, Download, RotateCcw, Mail, MessageSquare, Building2, ArrowRight } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 import AdminPagination from '../../Components/Admin/AdminPagination';
 import OptimisticNotice from '../../Components/OptimisticNotice';
 import { ListRowsSkeleton } from '../../Components/Skeletons';
@@ -12,6 +13,7 @@ import { optimisticRequest } from '../../lib/optimisticRequest';
 import { LEAD_STATUS_BADGES as STATUS_BADGES } from '../../lib/formatters';
 
 function LeadRow({ lead, statuses, isTrashed, onUpdateLead, onTrashLead, onRestoreLead }) {
+    const confirm = useConfirm();
     const [expanded, setExpanded] = useState(false);
     const [draftStatus, setDraftStatus] = useState(lead.status);
     const [draftNotes, setDraftNotes] = useState(lead.consultant_notes || '');
@@ -32,8 +34,8 @@ function LeadRow({ lead, statuses, isTrashed, onUpdateLead, onTrashLead, onResto
         onUpdateLead(lead, { status: nextStatus, consultant_notes: draftNotes });
     };
 
-    const trashLead = () => {
-        if (window.confirm(`Move inquiry ${lead.reference_code} from ${lead.company_name} to Trash?`)) {
+    const trashLead = async () => {
+        if (await confirm({ title: 'Move Inquiry to Trash', message: `Move inquiry ${lead.reference_code} from ${lead.company_name} to Trash?`, confirmLabel: 'Move to Trash' })) {
             onTrashLead(lead);
         }
     };
@@ -42,8 +44,8 @@ function LeadRow({ lead, statuses, isTrashed, onUpdateLead, onTrashLead, onResto
         onRestoreLead(lead);
     };
 
-    const convertToClient = () => {
-        if (window.confirm(`Convert lead ${lead.reference_code} (${lead.company_name}) into a Client CRM organization?`)) {
+    const convertToClient = async () => {
+        if (await confirm({ title: 'Convert Lead to Client', message: `Convert lead ${lead.reference_code} (${lead.company_name}) into a Client CRM organization?`, confirmLabel: 'Convert to Client', tone: 'primary' })) {
             router.post(`/admin/leads/${lead.id}/convert`);
         }
     };

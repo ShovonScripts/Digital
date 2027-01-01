@@ -1,10 +1,15 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, ArrowUpRight, Calendar, Clock, Tag, User } from 'lucide-react';
+import { ArrowUpRight, Calendar, Clock, Tag, User } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
 import RichContent from '../Components/RichContent';
 import NewsletterSignup from '../Components/NewsletterSignup';
+import Breadcrumbs from '../Components/Breadcrumbs';
+import ReadingProgressBar from '../Components/ReadingProgressBar';
+import TableOfContents from '../Components/TableOfContents';
+import ShareBar from '../Components/ShareBar';
+import { extractMarkdownHeadings } from '../lib/slugify';
 
 function formatDate(dateString) {
     if (!dateString) return '';
@@ -13,50 +18,70 @@ function formatDate(dateString) {
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export default function InsightShow({ post, related = [], isPreview = false, previewExpiresAt = null }) {
+export default function InsightShow({ post, related = [], canonicalUrl = '', isPreview = false, previewExpiresAt = null }) {
     const { props } = usePage();
     const site = props.site || {};
     const flash = props.flash || {};
     const tags = Array.isArray(post.tags) ? post.tags : [];
+    const headings = useMemo(() => extractMarkdownHeadings(post.content), [post.content]);
+    const hasToc = headings.length >= 2;
+    const [textScale, setTextScale] = useState('default');
+
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem('ndc_reader_scale');
+            if (saved === 'compact' || saved === 'default' || saved === 'large') {
+                setTextScale(saved);
+            }
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
+
+    const updateTextScale = (next) => {
+        setTextScale(next);
+        try {
+            localStorage.setItem('ndc_reader_scale', next);
+        } catch {
+            // ignore storage errors
+        }
+    };
+
+    const readerScaleClass =
+        textScale === 'compact'
+            ? '[&_p]:text-[15.25px] [&_li]:text-[15.25px]'
+            : textScale === 'large'
+              ? '[&_p]:text-[18.5px] [&_li]:text-[18.5px]'
+              : '';
+
+    const breadcrumbItems = [
+        { label: 'Home', href: '/' },
+        { label: 'Insights', href: '/insights' },
+        ...(post.category
+            ? [{ label: post.category.name, href: `/insights?category=${encodeURIComponent(post.category.slug)}` }]
+            : []),
+        { label: post.title },
+    ];
 
     return (
         <SiteLayout headerTone="light">
             <Head title={isPreview ? `[PREVIEW] ${post.title}` : (post.seo_title || `${post.title} | NDC Insights`)} />
+            <ReadingProgressBar />
 
             {isPreview && (
-                <div className="bg-[#FFF5E6] border-b border-[#E8D0A0] text-[#734A08] px-6 py-3 text-center text-[13px] font-medium">
+                <div className="no-print bg-[#FFF5E6] border-b border-[#E8D0A0] text-[#734A08] px-6 py-3 text-center text-[13px] font-medium">
                     Draft Preview — Not publicly indexed. {previewExpiresAt ? `Link expires ${previewExpiresAt}.` : ''}
                 </div>
             )}
 
             <article className="py-12 md:py-20">
-                <div className="ndc-container max-w-4xl">
+                <div className={`ndc-container ${hasToc ? 'max-w-6xl' : 'max-w-4xl'}`}>
                     {flash.success && (
                         <div role="status" className="mb-6 bg-[#EDF5F1] border border-[#B7D4C6] text-[#12352C] px-4 py-3 text-[14px]">
                             {flash.success}
                         </div>
                     )}
-                    {/* Breadcrumb */}
-                    <div className="mb-8 flex flex-wrap items-center gap-2 text-[13px] text-[#5B6470]">
-                        <Link
-                            href="/insights"
-                            className="inline-flex items-center gap-1.5 font-medium text-[#12352C] hover:underline"
-                        >
-                            <ArrowLeft className="w-3.5 h-3.5" />
-                            All Insights
-                        </Link>
-                        {post.category && (
-                            <>
-                                <span>/</span>
-                                <Link
-                                    href={`/insights?category=${encodeURIComponent(post.category.slug)}`}
-                                    className="hover:text-[#0E1116]"
-                                >
-                                    {post.category.name}
-                                </Link>
-                            </>
-                        )}
-                    </div>
+                    <Breadcrumbs items={breadcrumbItems} tone="light" className="mb-8" />
 
                     {/* Header */}
                     <header className="space-y-6 pb-8 border-b border-[#E3E6E2]">
@@ -84,19 +109,48 @@ export default function InsightShow({ post, related = [], isPreview = false, pre
                             {post.excerpt}
                         </p>
 
-                        <div className="pt-2 flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-[2px] bg-[#0E1116] text-[#C6923A] flex items-center justify-center shrink-0">
-                                <User className="w-4 h-4" />
+                        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-[2px] bg-[#0E1116] text-[#C6923A] flex items-center justify-center shrink-0">
+                                    <User className="w-4 h-4" />
+                                </div>
+                                <div>
+                                    <p className="text-[14px] font-semibold text-[#0E1116]">
+                                        {post.author?.name || 'NDC Editorial Desk'}
+                                    </p>
+                                    <p className="text-[12.5px] text-[#5B6470]">
+                                        {post.author_title || 'Nasir Digital Consultancy (NDC)'}
+                                    </p>
+                                </div>
                             </div>
-                            <div>
-                                <p className="text-[14px] font-semibold text-[#0E1116]">
-                                    {post.author?.name || 'NDC Editorial Desk'}
-                                </p>
-                                <p className="text-[12.5px] text-[#5B6470]">
-                                    {post.author_title || 'Nasir Digital Consultancy (NDC)'}
-                                </p>
+
+                            {/* Reader Comfort Text-Size Switcher */}
+                            <div className="no-print inline-flex items-center border border-[#E3E6E2] bg-white rounded-[2px] p-0.5 w-fit" role="group" aria-label="Reading text size">
+                                {[
+                                    { id: 'compact', label: 'A-' },
+                                    { id: 'default', label: 'A' },
+                                    { id: 'large', label: 'A+' },
+                                ].map((opt) => (
+                                    <button
+                                        key={opt.id}
+                                        type="button"
+                                        aria-pressed={textScale === opt.id}
+                                        onClick={() => updateTextScale(opt.id)}
+                                        className={`px-2.5 py-1 text-[12px] font-semibold rounded-[2px] cursor-pointer transition-colors ${
+                                            textScale === opt.id
+                                                ? 'bg-[#12352C] text-[#F7F8F6]'
+                                                : 'text-[#47505B] hover:text-[#0E1116]'
+                                        }`}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
                             </div>
                         </div>
+
+                        {!isPreview && (
+                            <ShareBar title={post.title} url={canonicalUrl} showPrint className="pt-2" />
+                        )}
                     </header>
 
                     {/* Featured Image */}
@@ -116,10 +170,24 @@ export default function InsightShow({ post, related = [], isPreview = false, pre
                         </figure>
                     )}
 
-                    {/* Body */}
-                    <div className="max-w-3xl mt-10">
-                        <RichContent content={post.content} />
+                    {/* Body + Sticky TOC */}
+                    <div className={`mt-10 ${hasToc ? 'grid grid-cols-1 lg:grid-cols-12 gap-12 items-start' : ''}`}>
+                        <div className={`${hasToc ? 'lg:col-span-8 min-w-0' : 'max-w-3xl'} ${readerScaleClass}`}>
+                            {hasToc && <TableOfContents headings={headings} variant="mobile" />}
+                            <RichContent content={post.content} />
+                        </div>
+                        {hasToc && (
+                            <div className="lg:col-span-4">
+                                <TableOfContents headings={headings} variant="desktop" />
+                            </div>
+                        )}
                     </div>
+
+                    {!isPreview && (
+                        <div className="mt-10 pt-6 border-t border-[#E3E6E2]">
+                            <ShareBar title={post.title} url={canonicalUrl} showPrint />
+                        </div>
+                    )}
 
                     {/* Tags */}
                     {tags.length > 0 && (

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Building2, Edit3, Mail, Plus, Save, Trash2, UserCheck, Users } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 
 export default function ClientShow({
     client,
@@ -11,6 +12,7 @@ export default function ClientShow({
     canEdit = false,
     canDelete = false,
 }) {
+    const confirm = useConfirm();
     const [showContactForm, setShowContactForm] = useState(false);
     const [editingContactId, setEditingContactId] = useState(null);
 
@@ -87,13 +89,13 @@ export default function ClientShow({
         });
     };
 
-    const removeContact = (contact) => {
-        if (!window.confirm(`Remove contact ${contact.full_name} (${contact.email})?`)) return;
+    const removeContact = async (contact) => {
+        if (!(await confirm({ title: 'Remove Contact', message: `Remove contact ${contact.full_name} (${contact.email})?`, confirmLabel: 'Remove' }))) return;
         router.delete(`/admin/clients/${client.id}/contacts/${contact.id}`, { preserveScroll: true });
     };
 
-    const archiveClient = () => {
-        if (!window.confirm(`Archive client ${client.client_code} (${client.company_name})?`)) return;
+    const archiveClient = async () => {
+        if (!(await confirm({ title: 'Archive Client', message: `Archive client ${client.client_code} (${client.company_name})?`, confirmLabel: 'Archive' }))) return;
         router.delete(`/admin/clients/${client.id}`);
     };
 

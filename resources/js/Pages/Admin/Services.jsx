@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
 import AdminLayout from './AdminLayout';
+import { useConfirm } from '../../Components/ConfirmDialog';
 import OptimizedImage from '../../Components/OptimizedImage';
 
 function emptyService(nextOrder = 1) {
@@ -232,6 +233,7 @@ function buildPayload(formData) {
 }
 
 function ServiceEditor({ service, staticImages }) {
+    const confirm = useConfirm();
     const { data, setData, post, processing, errors, transform } = useForm({
         slug: service.slug || '',
         pillar_number: service.pillar_number || '01',
@@ -258,8 +260,8 @@ function ServiceEditor({ service, staticImages }) {
         });
     };
 
-    const handleDelete = () => {
-        if (!window.confirm(`Permanently delete capability pillar "${service.title}"?`)) return;
+    const handleDelete = async () => {
+        if (!(await confirm({ title: 'Delete Capability Pillar', message: `Permanently delete capability pillar "${service.title}"?`, confirmLabel: 'Delete' }))) return;
         router.delete(`/admin/capabilities/${service.id}`, { preserveScroll: true });
     };
 

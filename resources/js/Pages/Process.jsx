@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
+import Breadcrumbs from '../Components/Breadcrumbs';
 
 const DEFAULT_STAGES = [
     {
@@ -87,6 +88,7 @@ export default function Process({ stages = [] }) {
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
                 <div className="ndc-container space-y-6">
+                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Process' }]} tone="dark" />
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
                         {eyebrow}
                     </p>

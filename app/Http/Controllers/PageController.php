@@ -55,6 +55,10 @@ class PageController extends Controller
                 'description' => $site['seo_capabilities_description'] ?? 'Explore our five integrated in-house disciplines: strategic consultancy, video production, brand design, web and mobile engineering, and digital marketing.',
                 'image' => $defaultOg,
                 'type' => 'website',
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'Capabilities', 'url' => url('/capabilities')],
+                ],
             ],
         ]);
     }
@@ -76,6 +80,10 @@ class PageController extends Controller
                 'description' => $site['seo_work_description'] ?? 'Explore integrated B2B execution blueprints across consultancy, video post-production, brand identity, software engineering, and full-funnel marketing.',
                 'image' => $defaultOg,
                 'type' => 'website',
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'Work', 'url' => url('/work')],
+                ],
             ],
         ]);
     }
@@ -111,6 +119,11 @@ class PageController extends Controller
                 'description' => ($caseStudy['seo_description'] ?? null) ?: ($caseStudy['summary'] ?? ''),
                 'image' => $ogImage,
                 'type' => 'article',
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'Work', 'url' => url('/work')],
+                    ['name' => $caseStudy['title'], 'url' => url('/work/'.$caseStudy['slug'])],
+                ],
             ],
         ]);
     }
@@ -131,6 +144,10 @@ class PageController extends Controller
                 'description' => $site['seo_process_description'] ?? 'How NDC diagnoses commercial bottlenecks first, then coordinates creative, engineering, and marketing teams through one accountable operating cadence.',
                 'image' => $defaultOg,
                 'type' => 'website',
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'Process', 'url' => url('/process')],
+                ],
             ],
         ]);
     }
@@ -154,6 +171,10 @@ class PageController extends Controller
                 'image' => $defaultOg,
                 'type' => 'website',
                 'jsonLd' => $faqJsonLd,
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'About', 'url' => url('/about')],
+                ],
             ],
         ]);
     }
@@ -176,6 +197,10 @@ class PageController extends Controller
                 'description' => $site['seo_audit_description'] ?? 'Request a structured 30-minute diagnostic consultation with Nasir Digital Consultancy. Receive a custom reference code and response within one business day.',
                 'image' => $defaultOg,
                 'type' => 'website',
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'Book Strategy Audit', 'url' => url('/audit')],
+                ],
             ],
         ]);
     }
@@ -213,6 +238,10 @@ class PageController extends Controller
                 'description' => $seoDesc,
                 'image' => asset('images/ndc/hero-boardroom.jpg'),
                 'type' => 'website',
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => $title, 'url' => url('/legal/'.$page['slug'])],
+                ],
             ],
         ]);
     }

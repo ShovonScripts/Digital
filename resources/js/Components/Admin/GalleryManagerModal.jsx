@@ -2,8 +2,12 @@ import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Save, Trash2, Upload, X } from 'lucide-react';
 import OptimizedImage from '../OptimizedImage';
+import { useConfirm } from '../ConfirmDialog';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export default function GalleryManagerModal({ caseStudy, onClose }) {
+    const confirm = useConfirm();
+    const trapRef = useFocusTrap(true, { onEscape: onClose });
     const [items, setItems] = useState(
         (caseStudy.images || []).map((img, i) => ({
             id: img.id,
@@ -71,8 +75,8 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
         );
     };
 
-    const deleteImage = (img) => {
-        if (!window.confirm('Remove this gallery image permanently?')) return;
+    const deleteImage = async (img) => {
+        if (!(await confirm({ title: 'Remove Gallery Image', message: 'Remove this gallery image permanently?', confirmLabel: 'Remove' }))) return;
         setErrorMessage('');
         router.delete(`/admin/work/${caseStudy.id}/images/${img.id}`, {
             preserveScroll: true,
@@ -90,6 +94,7 @@ export default function GalleryManagerModal({ caseStudy, onClose }) {
             onClick={onClose}
         >
             <div
+                ref={trapRef}
                 className="ndc-modal-enter w-full max-w-3xl max-h-[88vh] overflow-y-auto bg-white border border-[#E3E6E2] p-6 md:p-8 space-y-6 shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
             >
