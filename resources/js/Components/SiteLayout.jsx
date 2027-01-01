@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { ArrowUpRight, Menu, X, Mail, Phone, MapPin, Clock, PlayCircle, Search } from 'lucide-react';
+import { ArrowUpRight, Menu, X, Mail, Phone, MapPin, Clock, PlayCircle, Search, ShieldCheck } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import CookieConsentBanner from './CookieConsentBanner';
 import PublicSearchModal from './PublicSearchModal';
@@ -73,6 +73,10 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
     const companyName = site.company_name || 'NASIR DIGITAL CONSULTANCY LIMITED';
     const companyNumber = site.company_number || '15349586';
     const jurisdiction = site.registration_jurisdiction || 'Registered in England & Wales';
+    const vatNumber = typeof site.vat_number === 'string' ? site.vat_number.trim() : '';
+    const icoNumber = typeof site.ico_registration_number === 'string' ? site.ico_registration_number.trim() : '';
+    const companiesHouseUrlRaw = typeof site.companies_house_url === 'string' ? site.companies_house_url.trim() : '';
+    const companiesHouseUrl = /^https?:\/\//i.test(companiesHouseUrlRaw) ? companiesHouseUrlRaw : '';
     const officeAddress = site.office_address || '22 Kingsley Terrace, Newcastle Upon Tyne, England, NE4 6PN, United Kingdom';
     const email = site.contact_email || 'info@ndc-agency.co.uk';
     const whatsappNumber = site.whatsapp_number || '+44 7449 728800';
@@ -283,11 +287,38 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                             <p className="text-[#A1AAB5] text-[15px] leading-relaxed max-w-md">
                                 {footerSummary}
                             </p>
-                            <div className="pt-2 space-y-1 text-[13px] text-[#A1AAB5]">
-                                <p className="text-[#F7F8F6] font-medium">{companyName}</p>
-                                <p>
-                                    {jurisdiction} · Company No. {companyNumber}
-                                </p>
+                            <div className="pt-2 space-y-2.5 text-[13px] text-[#A1AAB5]">
+                                <div className="space-y-1">
+                                    <p className="text-[#F7F8F6] font-medium">{companyName}</p>
+                                    <p>
+                                        {jurisdiction} · Company No. {companyNumber}
+                                    </p>
+                                    {(vatNumber || icoNumber) && (
+                                        <p className="text-[12.5px] text-[#A1AAB5]">
+                                            {vatNumber && <span>VAT Reg. No. {vatNumber}</span>}
+                                            {vatNumber && icoNumber && <span className="mx-2 text-white/25">·</span>}
+                                            {icoNumber && <span>ICO Reg. No. {icoNumber}</span>}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3 pt-1">
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-white/15 bg-white/5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#F7F8F6] rounded-[2px]">
+                                        <ShieldCheck className="w-3.5 h-3.5 text-[#C6923A] shrink-0" aria-hidden="true" />
+                                        UK Registered · Co. No. {companyNumber}
+                                    </span>
+                                    {companiesHouseUrl && (
+                                        <a
+                                            href={companiesHouseUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#D9AC5B] hover:text-white underline underline-offset-4 decoration-[#C6923A]/50 transition-colors"
+                                        >
+                                            Verify on Companies House
+                                            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                        </a>
+                                    )}
+                                </div>
                             </div>
                         </div>
 

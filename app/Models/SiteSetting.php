@@ -26,6 +26,9 @@ class SiteSetting extends Model
 
     private const OPTIONAL_KEYS = [
         'brand_subtitle',
+        'vat_number',
+        'ico_registration_number',
+        'companies_house_url',
         'logo_path',
         'favicon_path',
         'default_og_image_path',
@@ -50,6 +53,9 @@ class SiteSetting extends Model
             'brand_subtitle' => 'Consultancy Ltd',
             'company_number' => '15349586',
             'registration_jurisdiction' => 'Registered in England & Wales',
+            'vat_number' => '',
+            'ico_registration_number' => '',
+            'companies_house_url' => 'https://find-and-update.company-information.service.gov.uk/company/15349586',
             'office_address' => '22 Kingsley Terrace, Newcastle Upon Tyne, England, NE4 6PN, United Kingdom',
             'contact_email' => 'info@ndc-agency.co.uk',
             'whatsapp_number' => '+44 7449 728800',
