@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Jobs\SendTelegramNotificationJob;
 use App\Models\ConsultationRequest;
+use App\Models\OutboundLog;
 use App\Models\PageView;
+use App\Models\Proposal;
 use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -295,6 +297,58 @@ class TelegramNotifier
         }
     }
 
+    public function notifyProposalEvent(Proposal $proposal, string $event, ?string $note = null): void
+    {
+        try {
+            $cfg = self::config();
+            if (! $cfg['enabled'] || ! $cfg['notify_leads'] || $cfg['bot_token'] === '' || $cfg['chat_id'] === '') {
+                return;
+            }
+
+            $headline = match ($event) {
+                'viewed' => '👁 Proposal Viewed by Client',
+                'accepted' => '✅ Proposal Accepted!',
+                'revision_requested' => '📝 Proposal Revision Requested',
+                default => '📄 Proposal Update',
+            };
+
+            $lines = [
+                '<b>'.$headline.'</b>',
+                '<b>Ref:</b> <code>'.$this->escape((string) $proposal->proposal_number).'</code> (v'.((int) $proposal->version).')',
+                '<b>Title:</b> '.$this->escape((string) $proposal->title),
+            ];
+            if ($proposal->relationLoaded('client') && $proposal->client) {
+                $lines[] = '<b>Client:</b> '.$this->escape((string) $proposal->client->company_name);
+            }
+            if ($note !== null && trim($note) !== '') {
+                $lines[] = '<b>Note:</b> '.$this->escape(Str::limit(trim($note), 240, '…'));
+            }
+            $lines[] = '<a href="'.$this->escape(url("/admin/proposals/{$proposal->id}")).'">Open Proposal</a>';
+
+            SendTelegramNotificationJob::dispatch(implode("\n", $lines));
+        } catch (\Throwable $e) {
+            Log::warning('telegram.notify_proposal_failed', ['exception' => $e::class]);
+        }
+    }
+
+    public function notifyNewsletterConfirmed(string $email): void
+    {
+        try {
+            $cfg = self::config();
+            if (! $cfg['enabled'] || ! $cfg['notify_leads'] || $cfg['bot_token'] === '' || $cfg['chat_id'] === '') {
+                return;
+            }
+
+            $html = "<b>📬 New Newsletter Subscriber</b>\n"
+                .'<b>Email:</b> '.$this->escape($email)."\n"
+                .'<b>Time:</b> '.$this->escape(now()->utc()->format('d M Y, H:i').' UTC');
+
+            SendTelegramNotificationJob::dispatch($html);
+        } catch (\Throwable $e) {
+            Log::warning('telegram.notify_newsletter_failed', ['exception' => $e::class]);
+        }
+    }
+
     /**
      * @return array{ok: bool, error: ?string}
      */
@@ -421,6 +475,7 @@ class TelegramNotifier
 
             if ($response->successful() && (bool) $response->json('ok', false)) {
                 $breaker->recordSuccess();
+                OutboundLog::recordSafe('telegram', $chatId, strip_tags(Str::before($safeText, "\n")), 'sent');
 
                 return ['ok' => true, 'error' => null];
             }
@@ -436,6 +491,7 @@ class TelegramNotifier
                 'status' => $status,
                 'error_code' => $response->json('error_code'),
             ]);
+            OutboundLog::recordSafe('telegram', $chatId, strip_tags(Str::before($safeText, "\n")), 'failed', $description);
 
             return ['ok' => false, 'error' => "Telegram rejected message ({$description})."];
         } catch (\Throwable $e) {
@@ -443,6 +499,7 @@ class TelegramNotifier
             Log::warning('telegram.send_exception', [
                 'exception' => $e::class,
             ]);
+            OutboundLog::recordSafe('telegram', $chatId, strip_tags(Str::before($safeText, "\n")), 'failed', $e::class);
 
             return ['ok' => false, 'error' => 'Could not reach Telegram API. Verify outbound HTTPS access and Bot Token.'];
         }

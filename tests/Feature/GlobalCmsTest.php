@@ -73,8 +73,8 @@ class GlobalCmsTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
-        // Public homepage reflects custom SEO, GA4 tag, CSP allowance, social JSON-LD, and disabled featured toggles
-        $response = $this->get('/');
+        // Public homepage reflects custom SEO, GA4 tag (after GDPR consent), CSP allowance, social JSON-LD, and disabled featured toggles
+        $response = $this->withCookie('ndc_cookie_consent', 'accepted')->get('/');
         $response
             ->assertOk()
             ->assertSee('NDC Executive Growth Consultancy UK', false)

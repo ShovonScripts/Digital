@@ -765,6 +765,17 @@ export default function Posts({
                                             Live
                                         </a>
                                     )}
+                                    {!filters.trashed && post.preview_url && (
+                                        <a
+                                            href={post.preview_url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E8D0A0] bg-[#FDF7EB] text-[12.5px] font-medium text-[#8F641D] hover:border-[#C6923A] rounded-[2px]"
+                                        >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            Preview
+                                        </a>
+                                    )}
                                     {filters.trashed ? (
                                         <button
                                             type="button"

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, Calendar, Clock, Tag, User } from 'lucide-reac
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
 import RichContent from '../Components/RichContent';
+import NewsletterSignup from '../Components/NewsletterSignup';
 
 function formatDate(dateString) {
     if (!dateString) return '';
@@ -12,17 +13,29 @@ function formatDate(dateString) {
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export default function InsightShow({ post, related = [] }) {
+export default function InsightShow({ post, related = [], isPreview = false, previewExpiresAt = null }) {
     const { props } = usePage();
     const site = props.site || {};
+    const flash = props.flash || {};
     const tags = Array.isArray(post.tags) ? post.tags : [];
 
     return (
         <SiteLayout headerTone="light">
-            <Head title={post.seo_title || `${post.title} | NDC Insights`} />
+            <Head title={isPreview ? `[PREVIEW] ${post.title}` : (post.seo_title || `${post.title} | NDC Insights`)} />
+
+            {isPreview && (
+                <div className="bg-[#FFF5E6] border-b border-[#E8D0A0] text-[#734A08] px-6 py-3 text-center text-[13px] font-medium">
+                    Draft Preview — Not publicly indexed. {previewExpiresAt ? `Link expires ${previewExpiresAt}.` : ''}
+                </div>
+            )}
 
             <article className="py-12 md:py-20">
                 <div className="ndc-container max-w-4xl">
+                    {flash.success && (
+                        <div role="status" className="mb-6 bg-[#EDF5F1] border border-[#B7D4C6] text-[#12352C] px-4 py-3 text-[14px]">
+                            {flash.success}
+                        </div>
+                    )}
                     {/* Breadcrumb */}
                     <div className="mb-8 flex flex-wrap items-center gap-2 text-[13px] text-[#5B6470]">
                         <Link
@@ -148,6 +161,12 @@ export default function InsightShow({ post, related = [] }) {
                             <ArrowUpRight className="w-4 h-4" />
                         </Link>
                     </div>
+
+                    {!isPreview && (
+                        <div className="mt-10">
+                            <NewsletterSignup sourcePath={`/insights/${post.slug}`} />
+                        </div>
+                    )}
                 </div>
             </article>
 

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Crypt;
 
 class Proposal extends Model
 {
@@ -54,6 +55,10 @@ class Proposal extends Model
         'tax_minor',
         'total_minor',
         'status',
+        'share_enabled',
+        'share_token_hash',
+        'share_token_encrypted',
+        'stripe_payment_url',
         'valid_until',
         'sent_at',
         'viewed_at',
@@ -64,9 +69,15 @@ class Proposal extends Model
         'client_feedback',
     ];
 
+    protected $hidden = [
+        'share_token_hash',
+        'share_token_encrypted',
+    ];
+
     protected function casts(): array
     {
         return [
+            'share_enabled' => 'boolean',
             'version' => 'integer',
             'subtotal_minor' => 'integer',
             'discount_minor' => 'integer',
@@ -119,6 +130,37 @@ class Proposal extends Model
     public function effectiveStatus(): string
     {
         return $this->isExpired() ? self::STATUS_EXPIRED : $this->status;
+    }
+
+    public function decryptedShareToken(): ?string
+    {
+        if (! $this->share_enabled || empty($this->share_token_encrypted)) {
+            return null;
+        }
+
+        try {
+            $token = Crypt::decryptString((string) $this->share_token_encrypted);
+
+            return $token !== '' ? $token : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public function shareUrl(): ?string
+    {
+        $token = $this->decryptedShareToken();
+
+        return $token ? url("/p/{$token}") : null;
+    }
+
+    public function canClientRespond(): bool
+    {
+        if ($this->isExpired()) {
+            return false;
+        }
+
+        return in_array($this->status, [self::STATUS_SENT, self::STATUS_VIEWED, self::STATUS_REVISION_REQUESTED], true);
     }
 
     public static function generateProposalNumber(): string

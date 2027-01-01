@@ -2,13 +2,16 @@
 
 namespace App\Providers;
 
+use App\Models\OutboundLog;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -34,6 +37,20 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureRateLimiters();
         $this->configureSlowQueryLogging();
+        $this->configureOutboundMailLogging();
+    }
+
+    private function configureOutboundMailLogging(): void
+    {
+        Event::listen(MessageSent::class, static function (MessageSent $event): void {
+            $toAddresses = [];
+            foreach ($event->message->getTo() as $addr) {
+                $toAddresses[] = $addr->getAddress();
+            }
+            $recipient = $toAddresses[0] ?? 'unknown';
+            $subject = (string) ($event->message->getSubject() ?? 'Email');
+            OutboundLog::recordSafe('mail', $recipient, $subject, 'sent');
+        });
     }
 
     private function configureTrustedProxies(): void

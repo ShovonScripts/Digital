@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, BookOpen, Clock, Loader2, Search, Tag, X } from 'lucide-react';
 import SiteLayout from '../Components/SiteLayout';
 import OptimizedImage from '../Components/OptimizedImage';
+import NewsletterSignup from '../Components/NewsletterSignup';
 import { InsightCardsSkeleton } from '../Components/Skeletons';
 import { ErrorBanner } from '../Components/AsyncState';
 import { useDebouncedSearch } from '../hooks/useDebouncedSearch';
@@ -17,6 +18,7 @@ function formatDate(dateString) {
 export default function Insights({ posts, categories = [], availableTags = [], filters = {} }) {
     const { props } = usePage();
     const site = props.site || {};
+    const flash = props.flash || {};
     const seoTitle = site.seo_insights_title || 'Executive Insights & Briefings | Nasir Digital Consultancy (NDC)';
     const eyebrow = site.insights_hero_eyebrow || 'NDC Editorial & Advisory Briefings';
     const headline =
@@ -138,6 +140,16 @@ export default function Insights({ posts, categories = [], availableTags = [], f
             {/* Articles Feed */}
             <section className="py-16 md:py-24">
                 <div className="ndc-container">
+                    {flash.success && (
+                        <div role="status" className="mb-8 bg-[#EDF5F1] border border-[#B7D4C6] text-[#12352C] px-5 py-3.5 text-[14px] font-medium">
+                            {flash.success}
+                        </div>
+                    )}
+                    {flash.error && (
+                        <div role="alert" className="mb-8 bg-[#FDF4F3] border border-[#E5B8B4] text-[#7A231E] px-5 py-3.5 text-[14px] font-medium">
+                            {flash.error}
+                        </div>
+                    )}
                     {availableTags.length > 0 && (
                         <div className="mb-8 flex flex-wrap items-center gap-2">
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5B6470] mr-1">
@@ -341,6 +353,10 @@ export default function Insights({ posts, categories = [], availableTags = [], f
                             )}
                         </>
                     )}
+
+                    <div className="mt-16">
+                        <NewsletterSignup sourcePath="/insights" />
+                    </div>
                 </div>
             </section>
         </SiteLayout>

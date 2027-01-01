@@ -550,7 +550,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=21 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -559,8 +559,75 @@ CREATE TABLE `migrations` (
 
 LOCK TABLES `migrations` WRITE;
 /*!40000 ALTER TABLE `migrations` DISABLE KEYS */;
-INSERT INTO `migrations` VALUES (1,'0001_01_01_000000_create_users_table',1),(2,'0001_01_01_000001_create_cache_table',1),(3,'0001_01_01_000002_create_jobs_table',1),(4,'2026_12_30_100001_create_services_table',1),(5,'2026_12_30_100002_create_case_studies_table',1),(6,'2026_12_30_100003_create_consultation_requests_table',1),(7,'2026_12_30_100004_create_faqs_table',1),(8,'2026_12_30_100005_create_site_settings_table',1),(9,'2026_12_30_200001_add_rbac_and_hardening_columns',1),(10,'2026_12_30_200002_create_audit_logs_table',1),(11,'2026_12_30_300001_upgrade_case_studies_and_create_gallery_table',1),(12,'2026_12_30_300002_create_testimonials_table',1),(13,'2026_12_30_300003_create_blog_tables',1),(14,'2026_12_30_300004_create_analytics_and_lead_attribution',1),(15,'2026_12_30_400001_create_clients_and_contacts_tables',1),(16,'2026_12_30_400002_create_proposals_tables',1),(17,'2026_12_30_500001_optimize_database_indexes',1),(18,'2026_12_31_100001_add_short_label_to_services_and_create_work_categories_table',1),(19,'2026_12_31_100002_create_cms_content_tables',1);
+INSERT INTO `migrations` VALUES (1,'0001_01_01_000000_create_users_table',1),(2,'0001_01_01_000001_create_cache_table',1),(3,'0001_01_01_000002_create_jobs_table',1),(4,'2026_12_30_100001_create_services_table',1),(5,'2026_12_30_100002_create_case_studies_table',1),(6,'2026_12_30_100003_create_consultation_requests_table',1),(7,'2026_12_30_100004_create_faqs_table',1),(8,'2026_12_30_100005_create_site_settings_table',1),(9,'2026_12_30_200001_add_rbac_and_hardening_columns',1),(10,'2026_12_30_200002_create_audit_logs_table',1),(11,'2026_12_30_300001_upgrade_case_studies_and_create_gallery_table',1),(12,'2026_12_30_300002_create_testimonials_table',1),(13,'2026_12_30_300003_create_blog_tables',1),(14,'2026_12_30_300004_create_analytics_and_lead_attribution',1),(15,'2026_12_30_400001_create_clients_and_contacts_tables',1),(16,'2026_12_30_400002_create_proposals_tables',1),(17,'2026_12_30_500001_optimize_database_indexes',1),(18,'2026_12_31_100001_add_short_label_to_services_and_create_work_categories_table',1),(19,'2026_12_31_100002_create_cms_content_tables',1),(20,'2027_01_01_100001_add_modern_platform_features',2);
 /*!40000 ALTER TABLE `migrations` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `newsletter_subscribers`
+--
+
+DROP TABLE IF EXISTS `newsletter_subscribers`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `newsletter_subscribers` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `email` varchar(180) NOT NULL,
+  `status` varchar(20) NOT NULL DEFAULT 'pending',
+  `confirm_token_hash` varchar(64) DEFAULT NULL,
+  `unsubscribe_token_hash` varchar(64) NOT NULL,
+  `source_path` varchar(180) DEFAULT NULL,
+  `confirmed_at` timestamp NULL DEFAULT NULL,
+  `unsubscribed_at` timestamp NULL DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `newsletter_subscribers_email_unique` (`email`),
+  UNIQUE KEY `newsletter_subscribers_unsubscribe_token_hash_unique` (`unsubscribe_token_hash`),
+  UNIQUE KEY `newsletter_subscribers_confirm_token_hash_unique` (`confirm_token_hash`),
+  KEY `newsletter_subscribers_status_index` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `newsletter_subscribers`
+--
+
+LOCK TABLES `newsletter_subscribers` WRITE;
+/*!40000 ALTER TABLE `newsletter_subscribers` DISABLE KEYS */;
+/*!40000 ALTER TABLE `newsletter_subscribers` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `outbound_logs`
+--
+
+DROP TABLE IF EXISTS `outbound_logs`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `outbound_logs` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `channel` varchar(24) NOT NULL,
+  `recipient` varchar(120) NOT NULL,
+  `subject` varchar(200) NOT NULL,
+  `status` varchar(20) NOT NULL,
+  `error_message` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `outbound_logs_channel_index` (`channel`),
+  KEY `outbound_logs_status_index` (`status`),
+  KEY `outbound_logs_created_at_index` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `outbound_logs`
+--
+
+LOCK TABLES `outbound_logs` WRITE;
+/*!40000 ALTER TABLE `outbound_logs` DISABLE KEYS */;
+/*!40000 ALTER TABLE `outbound_logs` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -762,6 +829,10 @@ CREATE TABLE `proposals` (
   `tax_minor` bigint(20) unsigned NOT NULL DEFAULT 0,
   `total_minor` bigint(20) unsigned NOT NULL DEFAULT 0,
   `status` varchar(28) NOT NULL DEFAULT 'draft',
+  `share_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `share_token_hash` varchar(64) DEFAULT NULL,
+  `share_token_encrypted` text DEFAULT NULL,
+  `stripe_payment_url` varchar(500) DEFAULT NULL,
   `valid_until` date DEFAULT NULL,
   `sent_at` timestamp NULL DEFAULT NULL,
   `viewed_at` timestamp NULL DEFAULT NULL,
@@ -775,6 +846,7 @@ CREATE TABLE `proposals` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `proposals_proposal_number_unique` (`proposal_number`),
+  UNIQUE KEY `proposals_share_token_hash_unique` (`share_token_hash`),
   KEY `proposals_consultation_request_id_foreign` (`consultation_request_id`),
   KEY `proposals_created_by_foreign` (`created_by`),
   KEY `proposals_accepted_by_user_id_foreign` (`accepted_by_user_id`),
@@ -1014,4 +1086,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-31  0:17:22
+-- Dump completed on 2027-01-01 12:33:27

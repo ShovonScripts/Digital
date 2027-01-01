@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -49,8 +50,20 @@ class PostController extends Controller
             ->selectRaw("SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) as total, SUM(CASE WHEN deleted_at IS NULL AND status = 'draft' THEN 1 ELSE 0 END) as draft, SUM(CASE WHEN deleted_at IS NULL AND status = 'scheduled' THEN 1 ELSE 0 END) as scheduled, SUM(CASE WHEN deleted_at IS NULL AND status = 'published' THEN 1 ELSE 0 END) as published, SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) as trashed_count")
             ->first();
 
+        $paginated = $query->paginate(12)->withQueryString();
+        if (! $showTrashed) {
+            $paginated->through(function (Post $post) {
+                $post->setAttribute(
+                    'preview_url',
+                    URL::temporarySignedRoute('preview.post', now()->addDays(7), ['post' => $post->id])
+                );
+
+                return $post;
+            });
+        }
+
         return Inertia::render('Admin/Posts', [
-            'posts' => $query->paginate(12)->withQueryString(),
+            'posts' => $paginated,
             'categories' => BlogCategory::query()
                 ->withCount('posts')
                 ->orderBy('sort_order')

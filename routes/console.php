@@ -9,4 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('ops:maintain')->dailyAt('03:15')->withoutOverlapping();
+Schedule::command('ops:backup')->dailyAt('03:45')->withoutOverlapping();
 Schedule::command('telegram:daily-report')->hourly()->withoutOverlapping();

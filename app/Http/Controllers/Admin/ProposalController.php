@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\PublicProposalController;
 use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\Proposal;
@@ -14,8 +15,10 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -166,6 +169,7 @@ class ProposalController extends Controller
         return Inertia::render('Admin/ProposalShow', [
             'proposal' => $proposal,
             'effectiveStatus' => $proposal->effectiveStatus(),
+            'shareUrl' => $proposal->shareUrl(),
             'statuses' => Proposal::STATUSES,
             'currencies' => Client::CURRENCIES,
             'canEdit' => $request->user()->can('update', $proposal),
@@ -340,6 +344,80 @@ class ProposalController extends Controller
             'proposal' => $proposal,
             'site' => SiteSetting::getAllCached(),
         ]);
+    }
+
+    public function pdf(Proposal $proposal): HttpResponse
+    {
+        Gate::authorize('view', $proposal);
+        $proposal->load(['client', 'items']);
+
+        return PublicProposalController::renderPdfResponse($proposal);
+    }
+
+    public function generateShareLink(Request $request, Proposal $proposal): RedirectResponse
+    {
+        abort_unless(
+            $request->user()->is_active && $request->user()->hasRole(User::ROLE_SUPER_ADMIN, User::ROLE_CONSULTANT),
+            403
+        );
+
+        $token = Str::random(48);
+        $proposal->update([
+            'share_enabled' => true,
+            'share_token_hash' => hash('sha256', $token),
+            'share_token_encrypted' => Crypt::encryptString($token),
+        ]);
+
+        AuditLog::record('proposal.share_link_created', $proposal, [
+            'proposal_number' => $proposal->proposal_number,
+        ], $request->ip());
+
+        return back()->with('success', 'Secure client review link generated.');
+    }
+
+    public function revokeShareLink(Request $request, Proposal $proposal): RedirectResponse
+    {
+        abort_unless(
+            $request->user()->is_active && $request->user()->hasRole(User::ROLE_SUPER_ADMIN, User::ROLE_CONSULTANT),
+            403
+        );
+
+        $proposal->update([
+            'share_enabled' => false,
+            'share_token_hash' => null,
+            'share_token_encrypted' => null,
+        ]);
+
+        AuditLog::record('proposal.share_link_revoked', $proposal, [
+            'proposal_number' => $proposal->proposal_number,
+        ], $request->ip());
+
+        return back()->with('success', 'Client review link revoked.');
+    }
+
+    public function updatePaymentLink(Request $request, Proposal $proposal): RedirectResponse
+    {
+        abort_unless(
+            $request->user()->is_active && $request->user()->hasRole(User::ROLE_SUPER_ADMIN, User::ROLE_CONSULTANT, User::ROLE_FINANCE),
+            403
+        );
+
+        $validated = $request->validate([
+            'stripe_payment_url' => ['nullable', 'url:https', 'max:500'],
+        ], [
+            'stripe_payment_url.url' => 'Payment link must be a valid https:// URL (e.g. Stripe Payment Link).',
+        ]);
+
+        $proposal->update([
+            'stripe_payment_url' => trim((string) ($validated['stripe_payment_url'] ?? '')) ?: null,
+        ]);
+
+        AuditLog::record('proposal.payment_link_updated', $proposal, [
+            'proposal_number' => $proposal->proposal_number,
+            'has_link' => filled($proposal->stripe_payment_url),
+        ], $request->ip());
+
+        return back()->with('success', 'Payment link updated.');
     }
 
     public function destroy(Request $request, Proposal $proposal): RedirectResponse

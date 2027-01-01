@@ -52,6 +52,17 @@ Built-in BotFather integration for real-time website visibility without slowing 
 - **Client Operations:** Zero-duplication lead-to-client conversion, multi-contact management, itemized minor-unit proposals, immutable send snapshots, version cloning, and printable A4 views with stripped/safe Markdown.
 - **Security & Hardening:** Per-request nonce-based Content Security Policy (no `'unsafe-inline'` in `script-src`), cross-driver session revocation on password change/reset (`EnforceSessionValidity`), encrypted queued password-reset tokens, sensitive-data log redaction, tiered rate limits, CSV formula-injection neutralization, GD pixel-bomb guards, and Super Admin System Health dashboard (`/admin/health`).
 
+### 5. Modern Platform & Operations Features
+- **UK GDPR / PECR Cookie Consent:** Client banner (`CookieConsentBanner`) gating optional GA4 `gtag.js` behind explicit `ndc_cookie_consent=accepted` consent, with footer `Cookie Preferences` withdrawal support.
+- **Client-Facing Proposal Portal (`/p/{token}`):** Token-protected public proposal view (`noindex, nofollow`, `no-store`) with electronic acceptance, revision requests, client feedback notes in Admin, native **PDF download** (`dompdf/dompdf` with `DejaVu Sans`, remote assets disabled, safe stripped Markdown), and optional HTTPS Stripe payment link.
+- **Automated Backups (`/admin/backups`):** Super Admin backup manager powered by `php artisan ops:backup` — creates portable pure-PHP PDO MySQL/MariaDB SQL dumps (or SQLite copies) plus `storage/app/public/uploads/` ZIP archives in `storage/app/private/backups/` (scheduled daily at `03:45`, keeping latest 14).
+- **Central Media Library (`/admin/media`):** Unified upload asset browser for `super_admin`/`editor` hiding responsive variant siblings, tracking `in_use` references across models & settings slots, blocking deletion of referenced assets, and cleaning up variants on delete.
+- **Failed Jobs & Outbound Delivery Monitor (`/admin/jobs`):** Super Admin view of pending jobs, failed job retry/retry-all/delete actions, and the latest masked `outbound_logs` entries across SMTP mail and Telegram deliveries.
+- **Signed Draft Preview Links (`/preview/*`):** Time-limited signed URLs (7 days) allowing editors/admins to review unpublished Insights posts and Case Studies with a Draft Preview banner (`noindex`, `no-store`).
+- **Newsletter Double Opt-In (`/insights` & `/admin/newsletter`):** Public subscription form with honeypot guard, encrypted queued confirmation/unsubscribe links, Admin subscriber list, formula-safe CSV export, and Telegram confirmation alerts.
+- **Admin Command Palette (`Ctrl+K`) & Notification Bell:** RBAC-filtered quick search (`GET /admin/quick-search`) and unread/actionable notifications summary (`GET /admin/notifications-summary`) inside the Admin utility bar.
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Automatically runs `npm ci`, `npm run build`, `./vendor/bin/pint --test`, and `php artisan test` on every push and PR to `main`.
+
 ---
 
 ## Local Setup (XAMPP MySQL / MariaDB)
@@ -112,7 +123,8 @@ Built-in BotFather integration for real-time website visibility without slowing 
 | Command | Purpose |
 | :--- | :--- |
 | `php artisan ops:health --json` | Readiness and storage/DB/queue diagnostics |
-| `php artisan ops:maintain` | Prunes stale `page_views`, `audit_logs`, `failed_jobs`, and marks overdue proposals `expired` (scheduled daily at `03:15`) |
+| `php artisan ops:maintain` | Prunes stale `page_views`, `audit_logs`, `outbound_logs`, `failed_jobs`, and marks overdue proposals `expired` (scheduled daily at `03:15`) |
+| `php artisan ops:backup` | Creates portable DB + uploaded media ZIP in `storage/app/private/backups/` (retains latest 14; scheduled daily at `03:45`) |
 | `php artisan telegram:daily-report` | Sends the 24-hour Telegram activity summary when due (`--force` to send immediately) |
 | `php artisan queue:work --stop-when-empty` | Processes queued emails, responsive image variants, and Telegram alerts (ideal for cPanel cron) |
 
@@ -121,10 +133,12 @@ Built-in BotFather integration for real-time website visibility without slowing 
 ## Quality Checks & Verification
 
 ```bash
-php artisan test          # 77 passed (1,150 assertions)
+php artisan test          # 84 passed
 ./vendor/bin/pint --test  # Laravel Pint style check passed
 npm run build             # Vite production bundle
 ```
+
+GitHub Actions CI (`.github/workflows/ci.yml`) automatically runs `npm run build`, `./vendor/bin/pint --test`, and `php artisan test` on pushes and pull requests to `main`.
 
 MySQL/MariaDB strict compatibility (`ONLY_FULL_GROUP_BY`, portable `ESCAPE '!'` `LIKE` search across all controllers, `utf8mb4_unicode_ci`) has been verified against live MariaDB 10.4.32.
 

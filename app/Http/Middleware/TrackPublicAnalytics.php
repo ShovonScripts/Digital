@@ -104,6 +104,9 @@ class TrackPublicAnalytics
         if (
             $request->is('admin') ||
             $request->is('admin/*') ||
+            $request->is('p/*') ||
+            $request->is('preview/*') ||
+            $request->is('newsletter/*') ||
             $request->is('_inertia/*') ||
             $request->is('up') ||
             $request->is('health/*') ||

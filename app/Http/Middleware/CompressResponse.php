@@ -33,6 +33,9 @@ class CompressResponse
         'admin/forgot-password',
         'admin/reset-password',
         'admin/reset-password/*',
+        'p/*',
+        'preview/*',
+        'newsletter/*',
     ];
 
     public function handle(Request $request, Closure $next): Response

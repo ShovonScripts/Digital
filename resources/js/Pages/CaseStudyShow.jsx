@@ -8,7 +8,7 @@ import { ModalErrorBoundary } from '../Components/AppErrorBoundary';
 
 const VideoModal = lazy(() => import('../Components/VideoModal'));
 
-export default function CaseStudyShow({ caseStudy, related = [] }) {
+export default function CaseStudyShow({ caseStudy, related = [], isPreview = false, previewExpiresAt = null }) {
     const { props } = usePage();
     const site = props.site || {};
     const [videoOpen, setVideoOpen] = useState(false);
@@ -34,7 +34,13 @@ export default function CaseStudyShow({ caseStudy, related = [] }) {
 
     return (
         <SiteLayout headerTone="light">
-            <Head title={caseStudy.seo_title || `${caseStudy.title} | NDC Case Blueprint`} />
+            <Head title={isPreview ? `[PREVIEW] ${caseStudy.title}` : (caseStudy.seo_title || `${caseStudy.title} | NDC Case Blueprint`)} />
+
+            {isPreview && (
+                <div className="bg-[#FFF5E6] border-b border-[#E8D0A0] text-[#734A08] px-6 py-3 text-center text-[13px] font-medium">
+                    Draft Preview — Not publicly indexed. {previewExpiresAt ? `Link expires ${previewExpiresAt}.` : ''}
+                </div>
+            )}
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-14 md:py-20 border-b border-white/10">
                 <div className="ndc-container space-y-8">

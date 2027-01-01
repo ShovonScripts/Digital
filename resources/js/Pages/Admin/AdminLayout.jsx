@@ -1,27 +1,34 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import {
-    LayoutDashboard,
-    BarChart3,
-    Inbox,
-    Building2,
-    FileSignature,
+    Activity,
+    Archive,
+    Bell,
     Briefcase,
-    Layers,
-    HelpCircle,
-    Quote,
-    FileText,
+    Building2,
+    CheckCircle2,
+    ExternalLink,
     FileCheck,
+    FileSignature,
+    FileText,
+    HelpCircle,
+    Image as ImageIcon,
+    Inbox,
+    Layers,
+    LayoutDashboard,
+    ListChecks,
+    LogOut,
+    MailCheck,
+    Quote,
+    Search,
+    ServerCog,
     Settings,
     Shield,
-    Activity,
-    ServerCog,
     Users,
-    ExternalLink,
-    LogOut,
-    CheckCircle2,
+    BarChart3,
 } from 'lucide-react';
 import BrandLogo from '../../Components/BrandLogo';
+import CommandPalette from '../../Components/Admin/CommandPalette';
 
 const ALL_INTERNAL = ['super_admin', 'consultant', 'project_manager', 'finance', 'editor'];
 
@@ -57,6 +64,8 @@ const NAV_GROUPS = [
             { label: 'Work & Cases', href: '/admin/work', icon: Briefcase, roles: ['super_admin', 'editor'] },
             { label: 'Capabilities', href: '/admin/capabilities', icon: Layers, roles: ['super_admin', 'editor'] },
             { label: 'Insights', href: '/admin/insights', icon: FileText, roles: ['super_admin', 'editor'] },
+            { label: 'Media Library', href: '/admin/media', icon: ImageIcon, roles: ['super_admin', 'editor'] },
+            { label: 'Newsletter', href: '/admin/newsletter', icon: MailCheck, roles: ['super_admin', 'editor'] },
             { label: 'Testimonials', href: '/admin/testimonials', icon: Quote, roles: ['super_admin', 'editor'] },
             { label: 'FAQs', href: '/admin/faqs', icon: HelpCircle, roles: ['super_admin', 'editor'] },
             { label: 'Pages & Process', href: '/admin/content', icon: FileCheck, roles: ['super_admin', 'editor'] },
@@ -68,6 +77,8 @@ const NAV_GROUPS = [
             { label: 'Team', href: '/admin/users', icon: Users, roles: ['super_admin'] },
             { label: 'Site Settings', href: '/admin/settings', icon: Settings, roles: ['super_admin'] },
             { label: 'Audit Activity', href: '/admin/activity', icon: Activity, roles: ['super_admin'] },
+            { label: 'Jobs & Delivery', href: '/admin/jobs', icon: ListChecks, roles: ['super_admin'] },
+            { label: 'Backups', href: '/admin/backups', icon: Archive, roles: ['super_admin'] },
             { label: 'System Health', href: '/admin/health', icon: ServerCog, roles: ['super_admin'] },
             { label: 'Account', href: '/admin/account', icon: Shield, roles: ALL_INTERNAL },
         ],
@@ -79,6 +90,10 @@ export default function AdminLayout({ title, subtitle, children }) {
     const user = props.auth?.user;
     const flash = props.flash || {};
     const { post } = useForm({});
+    const [paletteOpen, setPaletteOpen] = useState(false);
+    const [bellOpen, setBellOpen] = useState(false);
+    const [notif, setNotif] = useState({ total: 0, items: [] });
+    const bellRef = useRef(null);
 
     const role = user?.role || 'editor';
     const visibleGroups = NAV_GROUPS.map((group) => ({
@@ -87,6 +102,49 @@ export default function AdminLayout({ title, subtitle, children }) {
     })).filter((group) => group.items.length > 0);
 
     const flatNavItems = visibleGroups.flatMap((g) => g.items);
+
+    useEffect(() => {
+        const onKey = (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setPaletteOpen((v) => !v);
+            } else if (e.key === 'Escape') {
+                setPaletteOpen(false);
+                setBellOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
+    useEffect(() => {
+        let active = true;
+        fetch('/admin/notifications-summary', {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                if (active && data) {
+                    setNotif({ total: Number(data.total || 0), items: Array.isArray(data.items) ? data.items : [] });
+                }
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, [url]);
+
+    useEffect(() => {
+        if (!bellOpen) return;
+        const onClick = (e) => {
+            if (bellRef.current && !bellRef.current.contains(e.target)) {
+                setBellOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onClick);
+        return () => document.removeEventListener('mousedown', onClick);
+    }, [bellOpen]);
 
     const currentPath = url.split('?')[0];
     const isActive = (href) => {
@@ -165,14 +223,84 @@ export default function AdminLayout({ title, subtitle, children }) {
                     <Link href="/admin">
                         <BrandLogo variant="light" showSubtitle={false} />
                     </Link>
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setPaletteOpen(true)}
+                            aria-label="Quick Search"
+                            className="p-1.5 text-[#A1AAB5] hover:text-white"
+                        >
+                            <Search className="w-4 h-4" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => post('/admin/logout')}
+                            className="text-[12px] text-[#E5B8B4] font-medium"
+                        >
+                            Sign Out
+                        </button>
+                    </div>
+                </header>
+
+                {/* Desktop utility strip: Ctrl+K Quick Search + Notification Bell */}
+                <div className="hidden lg:flex items-center justify-between px-10 py-3 bg-white border-b border-[#E3E6E2]">
                     <button
                         type="button"
-                        onClick={() => post('/admin/logout')}
-                        className="text-[12px] text-[#E5B8B4] font-medium"
+                        onClick={() => setPaletteOpen(true)}
+                        className="inline-flex items-center justify-between gap-4 w-72 h-9 px-3 bg-[#F7F8F6] border border-[#E3E6E2] hover:border-[#12352C] rounded-[2px] text-[13px] text-[#5B6470] cursor-pointer"
                     >
-                        Sign Out
+                        <span className="inline-flex items-center gap-2">
+                            <Search className="w-3.5 h-3.5" />
+                            Quick search...
+                        </span>
+                        <kbd className="text-[10.5px] font-mono bg-white border border-[#E3E6E2] px-1.5 py-0.5 rounded-[2px]">
+                            Ctrl K
+                        </kbd>
                     </button>
-                </header>
+
+                    <div className="relative" ref={bellRef}>
+                        <button
+                            type="button"
+                            onClick={() => setBellOpen((v) => !v)}
+                            aria-label="Notifications"
+                            className="relative inline-flex items-center justify-center w-9 h-9 border border-[#E3E6E2] bg-[#F7F8F6] hover:border-[#12352C] rounded-[2px] cursor-pointer"
+                        >
+                            <Bell className="w-4 h-4 text-[#0E1116]" />
+                            {notif.total > 0 && (
+                                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-[#C6923A] text-[#0E1116] text-[10px] font-bold rounded-full flex items-center justify-center">
+                                    {notif.total > 99 ? '99+' : notif.total}
+                                </span>
+                            )}
+                        </button>
+
+                        {bellOpen && (
+                            <div className="ndc-modal-enter absolute right-0 mt-2 w-80 bg-white border border-[#E3E6E2] shadow-xl rounded-[2px] z-50 overflow-hidden">
+                                <div className="px-4 py-2.5 bg-[#F7F8F6] border-b border-[#E3E6E2] flex items-center justify-between">
+                                    <span className="text-[12px] font-semibold text-[#0E1116]">Alerts</span>
+                                    <span className="text-[11px] text-[#5B6470]">{notif.total} open</span>
+                                </div>
+                                {notif.items.length === 0 ? (
+                                    <p className="p-4 text-[12.5px] text-[#5B6470]">You are all caught up.</p>
+                                ) : (
+                                    <div className="divide-y divide-[#ECEEEB] max-h-72 overflow-y-auto">
+                                        {notif.items.map((item) => (
+                                            <Link
+                                                key={item.id}
+                                                href={item.href}
+                                                onClick={() => setBellOpen(false)}
+                                                className="block px-4 py-3 hover:bg-[#F7F8F6]"
+                                            >
+                                                <p className="text-[13px] font-medium text-[#0E1116]">{item.label}</p>
+                                                <p className="text-[11.5px] text-[#5B6470] truncate">{item.meta}</p>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+
                 <nav className="lg:hidden flex overflow-x-auto bg-[#161B22] text-[#A1AAB5] border-b border-white/10 px-2">
                     {flatNavItems.map((item) => (
                         <Link
@@ -219,6 +347,8 @@ export default function AdminLayout({ title, subtitle, children }) {
                     {children}
                 </main>
             </div>
+
+            <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} navItems={flatNavItems} />
         </div>
     );
 }

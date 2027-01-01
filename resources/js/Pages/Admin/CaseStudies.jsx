@@ -939,6 +939,16 @@ export default function CaseStudies({ caseStudies = [], trashedCount = 0, showTr
                                         >
                                             <Images className="w-3.5 h-3.5 text-[#C6923A]" /> Gallery ({(item.images || []).length})
                                         </button>
+                                        {item.preview_url && (
+                                            <a
+                                                href={item.preview_url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#47505B] hover:text-[#12352C] hover:underline"
+                                            >
+                                                Preview
+                                            </a>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => handleDelete(item)}

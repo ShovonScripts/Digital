@@ -4,15 +4,19 @@ use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ActivityController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CaseStudyController;
 use App\Http\Controllers\Admin\ClientController;
+use App\Http\Controllers\Admin\CommandCenterController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\LeadController;
+use App\Http\Controllers\Admin\MediaLibraryController;
 use App\Http\Controllers\Admin\PasswordResetController;
 use App\Http\Controllers\Admin\PostController;
 use App\Http\Controllers\Admin\ProposalController;
+use App\Http\Controllers\Admin\QueueMonitorController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TestimonialController;
@@ -21,7 +25,10 @@ use App\Http\Controllers\ClientErrorController;
 use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InsightController;
+use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PreviewController;
+use App\Http\Controllers\PublicProposalController;
 use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 
@@ -58,6 +65,28 @@ Route::post('/audit', [ConsultationController::class, 'store'])
     ->middleware('throttle:audit-submit')
     ->name('audit.store');
 
+// Client-facing Proposal Portal (tokenized, noindex, no-store)
+Route::middleware('throttle:public-read')->group(function () {
+    Route::get('/p/{token}', [PublicProposalController::class, 'show'])->name('proposal.client.show');
+    Route::get('/p/{token}/pdf', [PublicProposalController::class, 'pdf'])->name('proposal.client.pdf');
+    Route::get('/newsletter/confirm/{token}', [NewsletterController::class, 'confirm'])->name('newsletter.confirm');
+    Route::get('/newsletter/unsubscribe/{token}', [NewsletterController::class, 'unsubscribe'])->name('newsletter.unsubscribe');
+});
+
+Route::post('/p/{token}/respond', [PublicProposalController::class, 'respond'])
+    ->middleware('throttle:audit-submit')
+    ->name('proposal.client.respond');
+
+Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])
+    ->middleware('throttle:audit-submit')
+    ->name('newsletter.subscribe');
+
+// Signed Draft Preview Links (noindex, expires automatically)
+Route::middleware(['signed', 'throttle:public-read'])->group(function () {
+    Route::get('/preview/insights/{post}', [PreviewController::class, 'post'])->name('preview.post');
+    Route::get('/preview/work/{caseStudy}', [PreviewController::class, 'caseStudy'])->name('preview.case_study');
+});
+
 // Password Reset named route (required by Laravel Password Broker)
 Route::get('/admin/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])
     ->middleware('guest')
@@ -90,6 +119,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('/account/password', [AccountController::class, 'updatePassword'])
             ->middleware('throttle:admin-sensitive')
             ->name('account.password');
+
+        Route::get('/notifications-summary', [CommandCenterController::class, 'notifications'])->name('notifications.summary');
+        Route::get('/quick-search', [CommandCenterController::class, 'search'])->name('quick_search');
 
         // Confidential Lead CRM & Analytics: Super Admin & Lead Consultants only
         Route::middleware('role:super_admin,consultant')->group(function () {
@@ -127,6 +159,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 ->name('proposals.send');
             Route::post('/proposals/{proposal}/clone-version', [ProposalController::class, 'cloneVersion'])->name('proposals.clone');
             Route::get('/proposals/{proposal}/print', [ProposalController::class, 'print'])->name('proposals.print');
+            Route::get('/proposals/{proposal}/pdf', [ProposalController::class, 'pdf'])->name('proposals.pdf');
+            Route::post('/proposals/{proposal}/share-link', [ProposalController::class, 'generateShareLink'])->name('proposals.share_link');
+            Route::delete('/proposals/{proposal}/share-link', [ProposalController::class, 'revokeShareLink'])->name('proposals.share_link.revoke');
+            Route::patch('/proposals/{proposal}/payment-link', [ProposalController::class, 'updatePaymentLink'])->name('proposals.payment_link');
             Route::delete('/proposals/{proposal}', [ProposalController::class, 'destroy'])->name('proposals.destroy');
         });
 
@@ -178,6 +214,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/insights/{post}', [PostController::class, 'update'])->name('insights.update');
             Route::delete('/insights/{post}', [PostController::class, 'destroy'])->name('insights.destroy');
             Route::post('/insights/{id}/restore', [PostController::class, 'restore'])->name('insights.restore');
+
+            Route::get('/media', [MediaLibraryController::class, 'index'])->name('media.index');
+            Route::post('/media', [MediaLibraryController::class, 'store'])->name('media.store');
+            Route::delete('/media', [MediaLibraryController::class, 'destroy'])->name('media.destroy');
+
+            Route::get('/newsletter', [NewsletterController::class, 'adminIndex'])->name('newsletter.index');
+            Route::get('/newsletter/export', [NewsletterController::class, 'adminExport'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('newsletter.export');
+            Route::delete('/newsletter/{subscriber}', [NewsletterController::class, 'adminDestroy'])->name('newsletter.destroy');
         });
 
         // Global Governance, Team Management & Activity Audit Log: Super Admin only
@@ -207,6 +253,24 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/activity', [ActivityController::class, 'index'])->name('activity.index');
             Route::get('/health', [HealthController::class, 'page'])->name('health.index');
             Route::get('/system-health', [HealthController::class, 'diagnostics'])->name('system_health');
+
+            Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
+            Route::post('/backups/run', [BackupController::class, 'run'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('backups.run');
+            Route::get('/backups/{filename}/download', [BackupController::class, 'download'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('backups.download');
+            Route::delete('/backups/{filename}', [BackupController::class, 'destroy'])->name('backups.destroy');
+
+            Route::get('/jobs', [QueueMonitorController::class, 'index'])->name('jobs.index');
+            Route::post('/jobs/retry-all', [QueueMonitorController::class, 'retryAll'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('jobs.retry_all');
+            Route::post('/jobs/{uuid}/retry', [QueueMonitorController::class, 'retry'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('jobs.retry');
+            Route::delete('/jobs/{uuid}', [QueueMonitorController::class, 'forget'])->name('jobs.forget');
         });
     });
 });

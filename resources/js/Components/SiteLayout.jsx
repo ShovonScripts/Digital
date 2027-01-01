@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Menu, X, Mail, Phone, MapPin, Clock, PlayCircle } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+import CookieConsentBanner from './CookieConsentBanner';
 
 const DEFAULT_NAV_LINKS = [
     { label: 'Capabilities', href: '/capabilities' },
@@ -34,6 +35,8 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
     const { url, props } = usePage();
     const site = props.site || {};
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [showCookiePrefs, setShowCookiePrefs] = useState(false);
+    const ga4Configured = typeof site.ga4_measurement_id === 'string' && /^G-[A-Z0-9]{4,20}$/.test(site.ga4_measurement_id.trim());
 
     useEffect(() => {
         setMobileOpen(false);
@@ -353,12 +356,29 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
 
                     <div className="pt-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#A1AAB5]">
                         <p>&copy; {new Date().getFullYear()} {companyName}. {footerCopyrightSuffix}</p>
-                        <Link href="/admin/login" className="hover:text-white transition-colors">
-                            Admin Sign In
-                        </Link>
+                        <div className="flex items-center gap-5">
+                            {ga4Configured && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCookiePrefs(true)}
+                                    className="hover:text-white transition-colors cursor-pointer"
+                                >
+                                    Cookie Preferences
+                                </button>
+                            )}
+                            <Link href="/admin/login" className="hover:text-white transition-colors">
+                                Admin Sign In
+                            </Link>
+                        </div>
                     </div>
                 </div>
             </footer>
+
+            <CookieConsentBanner
+                ga4Configured={ga4Configured}
+                forceOpen={showCookiePrefs}
+                onClose={() => setShowCookiePrefs(false)}
+            />
         </div>
     );
 }

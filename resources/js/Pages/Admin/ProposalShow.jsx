@@ -1,6 +1,6 @@
 import React from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, Copy, Lock, Plus, Printer, Save, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, Copy, CreditCard, Download, ExternalLink, Link2, Lock, Plus, Printer, Save, Send, Trash2 } from 'lucide-react';
 import AdminLayout from './AdminLayout';
 import RichContent from '../../Components/RichContent';
 import { formatMoney } from '../../lib/formatters';
@@ -8,6 +8,7 @@ import { formatMoney } from '../../lib/formatters';
 export default function ProposalShow({
     proposal,
     effectiveStatus,
+    shareUrl = null,
     statuses = {},
     currencies = ['GBP', 'USD', 'EUR', 'BDT'],
     canEdit = false,
@@ -15,6 +16,8 @@ export default function ProposalShow({
     canClone = false,
     canDelete = false,
 }) {
+    const [copiedLink, setCopiedLink] = React.useState(false);
+    const payForm = useForm({ stripe_payment_url: proposal.stripe_payment_url || '' });
     const form = useForm({
         title: proposal.title || '',
         executive_summary: proposal.executive_summary || '',
@@ -91,7 +94,14 @@ export default function ProposalShow({
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#E3E6E2] text-[12.5px] font-semibold text-[#0E1116] hover:border-[#0E1116] rounded-[2px]"
                     >
                         <Printer className="w-3.5 h-3.5" />
-                        Print / Save PDF
+                        Print View
+                    </a>
+                    <a
+                        href={`/admin/proposals/${proposal.id}/pdf`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#E3E6E2] text-[12.5px] font-semibold text-[#0E1116] hover:border-[#0E1116] rounded-[2px]"
+                    >
+                        <Download className="w-3.5 h-3.5 text-[#12352C]" />
+                        Download PDF
                     </a>
                     {canSend && (
                         <button
@@ -125,6 +135,124 @@ export default function ProposalShow({
                     )}
                 </div>
             </div>
+
+            {/* Client Share Link & Payment Link Controls */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-white border border-[#E3E6E2] p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#12352C] flex items-center gap-1.5">
+                            <Link2 className="w-3.5 h-3.5" />
+                            Client Online Review &amp; Acceptance Link
+                        </p>
+                        {shareUrl && (
+                            <span className="text-[10.5px] font-semibold uppercase px-2 py-0.5 bg-[#EDF5F1] text-[#12352C] border border-[#B7D4C6]">
+                                Active
+                            </span>
+                        )}
+                    </div>
+                    {shareUrl ? (
+                        <div className="space-y-2.5">
+                            <input
+                                type="text"
+                                readOnly
+                                value={shareUrl}
+                                className="w-full h-9 px-3 bg-[#F7F8F6] border border-[#E3E6E2] font-mono text-[12px] rounded-[2px]"
+                            />
+                            <div className="flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            await navigator.clipboard.writeText(shareUrl);
+                                            setCopiedLink(true);
+                                            setTimeout(() => setCopiedLink(false), 2000);
+                                        } catch {
+                                            // ignore clipboard error
+                                        }
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#12352C] text-white text-[12px] font-semibold rounded-[2px] cursor-pointer"
+                                >
+                                    {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                                    {copiedLink ? 'Copied' : 'Copy Link'}
+                                </button>
+                                <a
+                                    href={shareUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E3E6E2] text-[12px] font-semibold rounded-[2px]"
+                                >
+                                    <ExternalLink className="w-3.5 h-3.5" /> Open
+                                </a>
+                                {(canSend || canClone) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (window.confirm('Revoke this client link? Previously shared URLs will stop working.')) {
+                                                router.delete(`/admin/proposals/${proposal.id}/share-link`, { preserveScroll: true });
+                                            }
+                                        }}
+                                        className="px-3 py-1.5 border border-[#E5B8B4] text-[#7A231E] text-[12px] font-semibold rounded-[2px] cursor-pointer"
+                                    >
+                                        Revoke
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="space-y-2.5">
+                            <p className="text-[12.5px] text-[#5B6470]">Generate a private link so your client can review, download PDF, electronically accept, or request revisions online.</p>
+                            {(canSend || canClone) && (
+                                <button
+                                    type="button"
+                                    onClick={() => router.post(`/admin/proposals/${proposal.id}/share-link`, {}, { preserveScroll: true })}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#12352C] text-white text-[12px] font-semibold rounded-[2px] cursor-pointer"
+                                >
+                                    <Link2 className="w-3.5 h-3.5 text-[#C6923A]" />
+                                    Generate Client Link
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        payForm.patch(`/admin/proposals/${proposal.id}/payment-link`, { preserveScroll: true });
+                    }}
+                    className="bg-white border border-[#E3E6E2] p-5 space-y-3"
+                >
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#12352C] flex items-center gap-1.5">
+                        <CreditCard className="w-3.5 h-3.5" />
+                        Online Payment Link (Stripe / HTTPS)
+                    </p>
+                    <input
+                        type="url"
+                        placeholder="https://buy.stripe.com/..."
+                        value={payForm.data.stripe_payment_url}
+                        onChange={(e) => payForm.setData('stripe_payment_url', e.target.value)}
+                        className="w-full h-9 px-3 border border-[#D4D9D5] text-[13px] rounded-[2px]"
+                    />
+                    {payForm.errors.stripe_payment_url && (
+                        <p className="text-xs text-[#7A231E]">{payForm.errors.stripe_payment_url}</p>
+                    )}
+                    <button
+                        type="submit"
+                        disabled={payForm.processing}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#0E1116] text-white text-[12px] font-semibold rounded-[2px] cursor-pointer"
+                    >
+                        <Save className="w-3.5 h-3.5" />
+                        {payForm.processing ? 'Saving...' : 'Save Payment Link'}
+                    </button>
+                </form>
+            </div>
+
+            {proposal.client_feedback && (
+                <div className="bg-[#F7F8F6] border-l-4 border-[#C6923A] p-4 text-[13.5px]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8F641D] mb-1">Client Feedback / Acceptance Note</p>
+                    <p className="text-[#0E1116] whitespace-pre-line">{proposal.client_feedback}</p>
+                </div>
+            )}
 
             {!canEdit && (
                 <div className="bg-[#FDF7EB] border border-[#E8D0A0] text-[#8F641D] px-4 py-3 text-[13.5px] flex items-center gap-2.5">

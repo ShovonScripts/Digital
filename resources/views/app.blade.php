@@ -25,7 +25,8 @@
         $heroImagePath = trim((string) ($siteMeta['hero_image_path'] ?? '/images/ndc/hero-boardroom.webp')) ?: '/images/ndc/hero-boardroom.webp';
         $isDefaultHero = $heroImagePath === '/images/ndc/hero-boardroom.webp';
         $ga4Id = (! request()->is('admin') && ! request()->is('admin/*')) ? trim((string) ($siteMeta['ga4_measurement_id'] ?? '')) : '';
-        $hasValidGa4 = $ga4Id !== '' && preg_match('/^G-[A-Z0-9]{4,20}$/', $ga4Id) === 1;
+        $hasAnalyticsConsent = request()->cookie('ndc_cookie_consent') === 'accepted';
+        $hasValidGa4 = $hasAnalyticsConsent && $ga4Id !== '' && preg_match('/^G-[A-Z0-9]{4,20}$/', $ga4Id) === 1;
         $shortName = trim((string) ($siteMeta['short_name'] ?? 'Nasir Digital Consultancy')) ?: 'Nasir Digital Consultancy';
         $orgSchema = [
             '@context' => 'https://schema.org',

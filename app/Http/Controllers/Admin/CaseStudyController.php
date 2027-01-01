@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -41,6 +42,14 @@ class CaseStudyController extends Controller
             : CaseStudy::with('images')->orderBy('sort_order')->latest();
 
         $caseStudies = $query->get();
+        if (! $showTrashed) {
+            $caseStudies->each(function (CaseStudy $item) {
+                $item->setAttribute(
+                    'preview_url',
+                    URL::temporarySignedRoute('preview.case_study', now()->addDays(7), ['caseStudy' => $item->id])
+                );
+            });
+        }
 
         return Inertia::render('Admin/CaseStudies', [
             'caseStudies' => $caseStudies,
