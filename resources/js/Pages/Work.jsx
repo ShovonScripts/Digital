@@ -22,11 +22,11 @@ export default function Work({ caseStudies = [], workCategories = [], initialCat
     const { props } = usePage();
     const site = props.site || {};
     const seoTitle = site.seo_work_title || 'Selected Work & Blueprints | Nasir Digital Consultancy (NDC)';
-    const eyebrow = site.work_hero_eyebrow || 'Work Archive & Blueprints';
-    const headline = site.work_hero_title || 'How we diagnose, design, engineer, and scale.';
+    const eyebrow = site.work_hero_eyebrow || 'Selected Work & Examples';
+    const headline = site.work_hero_title || 'How we plan, design, build, and market for our clients.';
     const subcopy =
         site.work_hero_subtitle ||
-        'Representative execution blueprints demonstrating how NDC integrates multiple in-house teams around a single commercial outcome.';
+        'Example projects showing how our in-house teams connect strategy, creative production, websites, and marketing to drive real inquiries.';
 
     const CATEGORIES = useMemo(() => {
         if (!Array.isArray(workCategories) || workCategories.length === 0) return DEFAULT_CATEGORIES;
@@ -103,8 +103,8 @@ export default function Work({ caseStudies = [], workCategories = [], initialCat
                                 type="search"
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
-                                placeholder="Filter blueprints..."
-                                aria-label="Filter blueprints"
+                                placeholder="Search projects..."
+                                aria-label="Search projects"
                                 className="w-full h-10 pl-10 pr-3.5 bg-white border border-[#E3E6E2] rounded-[3px] text-[14px] text-[#0E1116]"
                             />
                         </div>
@@ -176,7 +176,7 @@ export default function Work({ caseStudies = [], workCategories = [], initialCat
                                                 href={`/work/${item.slug}`}
                                                 className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#12352C] hover:text-[#0D2821] shrink-0"
                                             >
-                                                Inspect brief
+                                                View project
                                                 <ArrowUpRight className="w-4 h-4" />
                                             </Link>
                                         </div>

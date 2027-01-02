@@ -8,13 +8,13 @@ import Breadcrumbs from '../Components/Breadcrumbs';
 export default function Capabilities({ services = [] }) {
     const { props } = usePage();
     const site = props.site || {};
-    const seoTitle = site.seo_capabilities_title || 'Capabilities | Nasir Digital Consultancy (NDC)';
-    const eyebrow = site.capabilities_hero_eyebrow || 'Five Integrated Capabilities';
+    const seoTitle = site.seo_capabilities_title || 'Services | Nasir Digital Consultancy (NDC)';
+    const eyebrow = site.capabilities_hero_eyebrow || 'Our 5 Services';
     const headline =
-        site.capabilities_hero_title || 'Every strategic, creative, technical, and marketing capability under one roof.';
+        site.capabilities_hero_title || 'Strategy, video, brand design, websites & marketing — all under one roof.';
     const subcopy =
         site.capabilities_hero_subtitle ||
-        'Engage one specialist team for a targeted mandate or combine all five disciplines into a single managed growth program governed by senior consultants.';
+        'Hire us for a single service like a new website or video editing, or combine all five teams into one complete digital growth department.';
 
     return (
         <SiteLayout headerTone="light">
@@ -22,7 +22,7 @@ export default function Capabilities({ services = [] }) {
 
             <section className="bg-obsidian text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
                 <div className="ndc-container space-y-6">
-                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Capabilities' }]} tone="dark" />
+                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Services' }]} tone="dark" />
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brass">
                         {eyebrow}
                     </p>
@@ -122,14 +122,14 @@ export default function Capabilities({ services = [] }) {
                                             href={`/audit?discipline=${encodeURIComponent(service.title)}`}
                                             className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-6 py-3 rounded-[2px] text-[14px] font-semibold hover:bg-[#0D2821]"
                                         >
-                                            Request {service.title.split(' ')[0]} Audit
+                                            Discuss {service.short_label || service.title}
                                             <ArrowUpRight className="w-4 h-4" />
                                         </Link>
                                         <Link
                                             href="/work"
                                             className="ndc-underline-link text-[14px] font-medium text-[#0E1116]"
                                         >
-                                            See related blueprints
+                                            See example projects
                                             <ArrowRight className="w-4 h-4" />
                                         </Link>
                                     </div>

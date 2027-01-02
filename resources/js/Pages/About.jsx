@@ -22,15 +22,15 @@ export default function About({ services = [], faqs = [] }) {
             .replaceAll('{{business_hours}}', businessHours);
 
     const seoTitle = site.seo_about_title || 'About NDC | Nasir Digital Consultancy Limited';
-    const heroEyebrow = site.about_hero_eyebrow || 'About the Firm';
-    const heroTitle = site.about_hero_title || 'One consultancy built to replace fragmented digital agencies.';
+    const heroEyebrow = site.about_hero_eyebrow || 'About Us';
+    const heroTitle = site.about_hero_title || 'One UK team built to replace scattered freelancers and agencies.';
     const heroSubtitle = interpolate(
         site.about_hero_subtitle ||
-            '{{company_name}} exists for ambitious business owners who want senior strategic clarity backed by dedicated in-house video editors, graphic designers, software engineers, and digital marketers — accountable to real commercial outcomes.'
+            '{{company_name}} helps business owners get clear advice and reliable execution — uniting video editors, graphic designers, web & app developers, and marketers in one accountable company.'
     );
     const heroImage = site.about_hero_image_path || '/images/ndc/hero-boardroom.webp';
-    const govEyebrow = site.about_governance_eyebrow || 'Corporate Governance';
-    const govHeading = site.about_governance_heading || 'Built on UK compliance, transparent contracts, and full IP ownership.';
+    const govEyebrow = site.about_governance_eyebrow || 'Trust & Standards';
+    const govHeading = site.about_governance_heading || 'Registered in the UK, transparent pricing, and 100% ownership of your work.';
     const govCard1Title = site.about_gov_card1_title || 'UK Registered Entity';
     const govCard2Title = site.about_gov_card2_title || 'UK & Global Delivery';
     const govCard2Body = interpolate(
@@ -42,10 +42,10 @@ export default function About({ services = [], faqs = [] }) {
         site.about_gov_card3_body ||
         'Formal agreements guarantee complete client ownership of custom source code, brand identity systems, design templates, and final video masters upon settlement.';
     const faqEyebrow = site.about_faq_eyebrow || 'Frequently Asked';
-    const faqHeading = site.about_faq_heading || 'Clarity before commitment.';
+    const faqHeading = site.about_faq_heading || 'Common questions, answered plainly.';
     const faqSubtitle =
         site.about_faq_subtitle ||
-        'Direct answers to the operational, legal, and commercial questions executives ask before starting a diagnostic audit.';
+        'Clear answers about how we work, pricing, timelines, and ownership before you book a call.';
 
     return (
         <SiteLayout headerTone="light">
@@ -162,7 +162,7 @@ export default function About({ services = [], faqs = [] }) {
                                 href="/audit"
                                 className="inline-flex items-center gap-2 bg-forest text-[#F7F8F6] px-6 py-3 rounded-[3px] text-[14px] font-semibold hover:bg-forest-deep transition-colors"
                             >
-                                {site.hero_cta_label || 'Book Strategy Audit'}
+                                {site.hero_cta_label || 'Book Free Audit'}
                                 <ArrowUpRight className="w-4 h-4" />
                             </Link>
                         </div>

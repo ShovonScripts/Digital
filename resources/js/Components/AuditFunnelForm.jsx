@@ -520,9 +520,9 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
             </div>
             <div className="flex items-center gap-3">
                 {[
-                    { num: 1, label: 'Scope' },
-                    { num: 2, label: 'Context' },
-                    { num: 3, label: 'Executive Details' },
+                    { num: 1, label: 'Services' },
+                    { num: 2, label: 'Your Goals' },
+                    { num: 3, label: 'Contact Info' },
                 ].map((item, idx) => {
                     const active = step === item.num;
                     const done = step > item.num;
@@ -552,7 +552,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                                 >
                                     {done ? <Check className="w-3.5 h-3.5" /> : item.num}
                                 </span>
-                                <span className="hidden sm:inline">{item.label}</span>
+                                <span className={active ? 'inline' : 'hidden sm:inline'}>{item.label}</span>
                             </button>
                             {idx < 2 && <span className="flex-1 h-[1px] bg-[#E3E6E2]" />}
                         </React.Fragment>
@@ -572,10 +572,10 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                 <div className="ndc-panel-enter space-y-6">
                     <div>
                         <h3 className="font-display text-2xl text-[#0E1116] mb-1.5">
-                            Which capabilities should we evaluate?
+                            What do you need help with?
                         </h3>
                         <p className="text-[14px] text-[#47505B]">
-                            Select one or multiple in-house teams. Our consultant will coordinate the full audit.
+                            Select one or more services. Not sure yet? Pick Strategic Business Consultancy and we&apos;ll guide you.
                         </p>
                     </div>
 
@@ -614,7 +614,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
 
                     <div className="space-y-2.5 pt-2">
                         <label htmlFor="business_stage" className="block text-[13px] font-semibold text-[#0E1116]">
-                            Current Business Stage
+                            Business Size / Stage
                         </label>
                         <select
                             id="business_stage"
@@ -640,32 +640,41 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                 <div className="ndc-panel-enter space-y-6">
                     <div>
                         <h3 className="font-display text-2xl text-[#0E1116] mb-1.5">
-                            Outline the commercial bottleneck
+                            Tell us about your goals
                         </h3>
                         <p className="text-[14px] text-[#47505B]">
-                            Share what is currently holding back growth, lead quality, brand authority, or delivery speed.
+                            Share in a few plain sentences what you want to improve — more leads, a new website, better videos, or a stronger brand.
                         </p>
                     </div>
 
                     <div className="space-y-2">
                         <label htmlFor="brief" className="block text-[13px] font-semibold text-[#0E1116]">
-                            Project / Diagnostic Brief <span className="text-red-600">*</span>
+                            What would you like help with? <span className="text-red-600">*</span>
                         </label>
                         <textarea
                             id="brief"
                             rows={5}
                             value={data.brief}
                             onChange={(e) => setData('brief', e.target.value)}
-                            placeholder="Example: We run a UK commercial services firm with an outdated site and inconsistent video content. We want a diagnostic roadmap, brand refresh, and lead-capture platform..."
+                            placeholder="Example: We run a UK business with an outdated website and want more customer inquiries, better videos, and a fresh look..."
                             className="w-full p-3.5 border border-[#E3E6E2] bg-white rounded-[2px] text-[14px] text-[#0E1116] leading-relaxed"
                         />
+                        <p
+                            className={`text-[12px] ${
+                                data.brief.trim().length < 20 ? 'text-[#7A5618]' : 'text-[#12352C]'
+                            }`}
+                        >
+                            {data.brief.trim().length < 20
+                                ? `${data.brief.trim().length} / 20 characters minimum`
+                                : `${data.brief.trim().length} characters — looks good`}
+                        </p>
                         {errors.brief && <p className="text-[13px] text-red-700">{errors.brief}</p>}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <label htmlFor="budget_tier" className="block text-[13px] font-semibold text-[#0E1116]">
-                                Indicative Investment Range
+                                Estimated Budget
                             </label>
                             <select
                                 id="budget_tier"
@@ -686,7 +695,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
 
                         <div className="space-y-2">
                             <label htmlFor="timeline" className="block text-[13px] font-semibold text-[#0E1116]">
-                                Target Kickoff Window
+                                When would you like to start?
                             </label>
                             <select
                                 id="timeline"
@@ -713,10 +722,10 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                 <div className="ndc-panel-enter space-y-5">
                     <div>
                         <h3 className="font-display text-2xl text-[#0E1116] mb-1.5">
-                            Where should we send your diagnostic response?
+                            Where should we reply?
                         </h3>
                         <p className="text-[14px] text-[#47505B]">
-                            We treat every inquiry confidentially and reply within one business day.
+                            Free &amp; confidential — we review your brief and reply within one business day.
                         </p>
                     </div>
 
@@ -738,7 +747,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
 
                         <div className="space-y-1.5">
                             <label htmlFor="email" className="block text-[13px] font-semibold text-[#0E1116]">
-                                Work Email <span className="text-red-600">*</span>
+                                Email Address <span className="text-red-600">*</span>
                             </label>
                             <input
                                 id="email"
@@ -755,7 +764,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                             <label htmlFor="company_name" className="block text-[13px] font-semibold text-[#0E1116]">
-                                Company / Organization <span className="text-red-600">*</span>
+                                Business / Company Name <span className="text-red-600">*</span>
                             </label>
                             <input
                                 id="company_name"
@@ -867,7 +876,7 @@ export default function AuditFunnelForm({ services = [], engagementModels = [], 
                         disabled={processing}
                         className="ndc-press inline-flex items-center gap-2 bg-[#12352C] text-[#F7F8F6] px-7 py-3 rounded-[2px] text-[14px] font-semibold hover:bg-[#0D2821] disabled:opacity-60 cursor-pointer"
                     >
-                        {processing ? 'Submitting Brief...' : 'Submit Strategy Audit Request'}
+                        {processing ? 'Submitting Request...' : 'Submit Free Audit Request'}
                         <ArrowRight className="w-4 h-4" />
                     </button>
                 )}

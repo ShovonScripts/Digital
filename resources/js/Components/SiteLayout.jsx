@@ -8,11 +8,12 @@ import BackToTopAndMobileCta from './BackToTopAndMobileCta';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 const DEFAULT_NAV_LINKS = [
-    { label: 'Capabilities', href: '/capabilities' },
+    { label: 'Services', href: '/capabilities' },
     { label: 'Work', href: '/work' },
+    { label: 'How We Work', href: '/process' },
     { label: 'Insights', href: '/insights' },
-    { label: 'Process', href: '/process' },
     { label: 'About', href: '/about' },
+    { label: 'Contact', href: '/audit' },
 ];
 
 function parseNavLinks(raw) {
@@ -84,17 +85,18 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
     const businessHours = site.business_hours || 'Monday – Saturday, 9:00 AM – 8:00 PM GMT';
     const footerSummary =
         site.footer_summary ||
-        'Senior British consultancy uniting business diagnosis, cinema-grade video production, brand systems, web & mobile engineering, and full-funnel digital marketing.';
-    const navCtaLabel = site.nav_cta_label || 'Book Strategy Audit';
-    const navWhatsappLabel = site.nav_whatsapp_label || 'WhatsApp Desk';
-    const footerFirmHeading = site.footer_firm_heading || 'Firm';
-    const footerGovernanceHeading = site.footer_governance_heading || 'Governance';
-    const footerContactHeading = site.footer_contact_heading || 'Executive Desk';
+        'UK-registered digital consultancy uniting business strategy, video production, brand design, website & app development, and online marketing in one team.';
+    const navCtaLabel = site.nav_cta_label || 'Book Free Audit';
+    const navWhatsappLabel = site.nav_whatsapp_label || 'WhatsApp';
+    const footerFirmHeading = site.footer_firm_heading || 'Navigation';
+    const footerGovernanceHeading = site.footer_governance_heading || 'Policies & Social';
+    const footerContactHeading = site.footer_contact_heading || 'Contact Us';
     const footerCopyrightSuffix = site.footer_copyright_suffix || 'All rights reserved.';
     const showInsightsNav = String(site.nav_show_insights ?? '1') !== '0';
+    const hasPublishedInsights = props.hasPublishedInsights !== false;
 
     const visibleNavLinks = parseNavLinks(site.nav_links_json).filter(
-        (item) => showInsightsNav || item.href !== '/insights'
+        (item) => (showInsightsNav && hasPublishedInsights) || item.href !== '/insights'
     );
 
     const socialLinks = [
@@ -125,7 +127,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                         <BrandLogo variant={isDarkHeader ? 'light' : 'dark'} />
                     </Link>
 
-                    <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 xl:gap-9 shrink-0">
+                    <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-5 xl:gap-8 shrink-0">
                         {visibleNavLinks.map((item) => {
                             const active = isActive(item.href);
                             const isExternal = /^https?:\/\//i.test(item.href);
@@ -176,7 +178,7 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                             href={whatsappLink}
                             target="_blank"
                             rel="noreferrer"
-                            className={`hidden xl:inline-flex text-[13px] font-medium whitespace-nowrap transition-colors ${
+                            className={`inline-flex text-[13px] font-medium whitespace-nowrap transition-colors ${
                                 isDarkHeader ? 'text-[#A1AAB5] hover:text-[#F7F8F6]' : 'text-[#47505B] hover:text-obsidian'
                             }`}
                         >
@@ -340,11 +342,13 @@ export default function SiteLayout({ children, headerTone = 'light' }) {
                                         )}
                                     </li>
                                 ))}
-                                <li>
-                                    <Link href="/audit" className="hover:text-white transition-colors">
-                                        {navCtaLabel}
-                                    </Link>
-                                </li>
+                                {!visibleNavLinks.some((item) => item.href === '/audit') && (
+                                    <li>
+                                        <Link href="/audit" className="hover:text-white transition-colors">
+                                            {navCtaLabel}
+                                        </Link>
+                                    </li>
+                                )}
                             </ul>
                         </div>
 

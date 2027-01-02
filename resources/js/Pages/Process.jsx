@@ -70,17 +70,17 @@ export default function Process({ stages = [] }) {
             : DEFAULT_STAGES;
 
     const seoTitle = site.seo_process_title || 'Operating Process | Nasir Digital Consultancy (NDC)';
-    const eyebrow = site.process_hero_eyebrow || 'Diagnostic-First Methodology';
+    const eyebrow = site.process_hero_eyebrow || 'How We Work';
     const headline =
-        site.process_hero_title || 'A disciplined process that removes guesswork before build begins.';
+        site.process_hero_title || 'A simple four-step process with no guesswork or surprises.';
     const subcopy =
         site.process_hero_subtitle ||
-        'Every NDC engagement follows four transparent stages — giving leadership full clarity on priorities, cost, timelines, and commercial outcomes.';
-    const ctaTitle = site.process_cta_title || 'Start with Stage 01 today';
+        'You always know what happens next, what it costs, and when it will be delivered — starting with a free initial review.';
+    const ctaTitle = site.process_cta_title || 'Ready to take Step 01?';
     const ctaSubtitle =
         site.process_cta_subtitle ||
-        'Share your current situation and receive a tailored diagnostic response within one business day.';
-    const ctaLabel = site.process_cta_label || site.hero_cta_label || 'Book Strategy Audit';
+        'Tell us about your business in 90 seconds. Your first review and call are completely free.';
+    const ctaLabel = site.process_cta_label || site.hero_cta_label || 'Book Free Audit';
 
     return (
         <SiteLayout headerTone="light">
@@ -88,7 +88,7 @@ export default function Process({ stages = [] }) {
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-16 md:py-24 border-b border-white/10">
                 <div className="ndc-container space-y-6">
-                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Process' }]} tone="dark" />
+                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'How We Work' }]} tone="dark" />
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
                         {eyebrow}
                     </p>

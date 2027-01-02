@@ -50,7 +50,8 @@ const DEFAULT_ENGAGEMENT_MODELS = [
         code: 'Model 01',
         name: 'Diagnostic Sprint',
         cadence: '7–10 Business Days',
-        idealFor: 'Leadership teams seeking commercial clarity before committing build or media budgets.',
+        budgetHint: 'Under £2,500',
+        idealFor: 'Business owners who want a clear, honest plan before spending on design, code, or ads.',
         includes: [
             'Full digital, brand, funnel & stack audit',
             'Written 90-day sequenced growth blueprint',
@@ -61,7 +62,8 @@ const DEFAULT_ENGAGEMENT_MODELS = [
         code: 'Model 02',
         name: 'Flagship Build',
         cadence: '4–10 Weeks · Fixed Scope',
-        idealFor: 'Businesses commissioning a high-impact brand identity, website/app, or commercial launch film.',
+        budgetHint: '£7,500 – £20,000',
+        idealFor: 'Businesses commissioning a new brand identity, website/app, or commercial launch video.',
         includes: [
             'Fixed milestone schedule & transparent quote',
             'Coordinated creative, copy & engineering delivery',
@@ -72,7 +74,8 @@ const DEFAULT_ENGAGEMENT_MODELS = [
         code: 'Model 03',
         name: 'Integrated Growth Partner',
         cadence: 'Monthly Executive Retainer',
-        idealFor: 'Ambitious firms replacing fragmented vendors with one dedicated 5-discipline digital department.',
+        budgetHint: '£20,000+ / Retainer',
+        idealFor: 'Growing firms replacing scattered freelancers with one dedicated 5-service digital team.',
         includes: [
             'Dedicated lead consultant + weekly KPI governance',
             'Ongoing video production, graphics & platform evolution',
@@ -112,6 +115,7 @@ export default function Home({
             code: m.code,
             name: m.name,
             cadence: m.cadence,
+            budgetHint: m.default_budget_tier || '',
             idealFor: m.ideal_for,
             includes: m.includes || [],
             isHighlighted: Boolean(m.is_highlighted),
@@ -154,20 +158,20 @@ export default function Home({
     const heroImagePath = site.hero_image_path || '/images/ndc/hero-boardroom.webp';
     const heroPrefix = site.hero_headline_prefix || 'Strategy';
     const heroEmphasis = site.hero_headline_emphasis || 'first.';
-    const heroSuffix = site.hero_headline_suffix || 'Everything digital, built in-house.';
+    const heroSuffix = site.hero_headline_suffix || 'Brand, video, web & marketing in one team.';
     const heroSubcopy =
         site.hero_subcopy ||
-        'Nasir Digital Consultancy diagnoses what holds your business back — then unites dedicated video editors, graphic designers, software engineers, and marketers under one accountable UK-registered firm.';
-    const heroCtaLabel = site.hero_cta_label || 'Book Strategy Audit';
-    const heroSecondaryCtaLabel = site.hero_secondary_cta_label || 'Explore five disciplines';
-    const heroGlassTitle = site.hero_glass_title || 'Diagnostic-First Consultancy';
-    const heroGlassSubtitle = site.hero_glass_subtitle || 'Serving UK & International Growth Businesses';
+        'We help businesses grow with one dedicated UK team — combining business advice, video editing, brand design, website & app development, and online marketing under one roof.';
+    const heroCtaLabel = site.hero_cta_label || 'Book Free Audit';
+    const heroSecondaryCtaLabel = site.hero_secondary_cta_label || 'Explore our 5 services';
+    const heroGlassTitle = site.hero_glass_title || 'Strategy, Creative, Web & Marketing';
+    const heroGlassSubtitle = site.hero_glass_subtitle || 'One UK team supporting local & international businesses';
     const heroShowcaseLabel = site.hero_showcase_label || 'Watch Showcase';
     const heroProofItems = useMemo(() => {
         const fallback = [
             { value: '5 Teams', label: 'Strategy to Marketing' },
-            { value: 'UK Ltd', label: 'England & Wales Reg.' },
-            { value: '100% IP', label: 'Code, Brand & Masters' },
+            { value: 'UK Ltd', label: 'Registered UK Company' },
+            { value: '100% Yours', label: 'Full Code & Asset Ownership' },
         ];
         if (typeof site.hero_proof_items_json !== 'string' || site.hero_proof_items_json.trim() === '') return fallback;
         try {
@@ -184,48 +188,48 @@ export default function Home({
         return lines.length > 0 ? lines : fallback;
     };
 
-    const mandateEyebrow = site.mandate_eyebrow || 'The Integrated Mandate';
+    const mandateEyebrow = site.mandate_eyebrow || 'Why One Team';
     const mandateHeading =
-        site.mandate_heading || 'Five disconnected vendors create drag. One consultancy creates leverage.';
+        site.mandate_heading || 'Working with five separate agencies slows you down. One team keeps everything aligned.';
     const mandateSubcopy =
         site.mandate_subcopy ||
-        'When a strategist, video editor, graphic designer, web developer, and ad buyer work in silos, leadership absorbs the coordination tax. NDC governs every craft from one written diagnosis.';
-    const fragmentedHeading = site.mandate_fragmented_heading || 'Fragmented Vendor Setup';
+        'When different freelancers handle your logo, website, videos, and ads separately, you waste time coordinating them. With NDC, one dedicated team plans and builds everything together.';
+    const fragmentedHeading = site.mandate_fragmented_heading || 'Hiring Separate Agencies';
     const fragmentedBullets = parseLines(site.mandate_fragmented_bullets, [
-        'Strategy decks disconnected from real creative and engineering execution',
-        'Video editors and media buyers operating without shared conversion telemetry',
-        'Websites launched without cohesive brand identity or qualified intake funnels',
+        "Plans that don't match what designers and developers actually build",
+        'Video editors and ad managers working without shared goals',
+        'Websites that look disconnected from your brand and fail to bring inquiries',
     ]);
-    const ndcModelHeading = site.mandate_ndc_heading || 'Nasir Digital Consultancy Model';
+    const ndcModelHeading = site.mandate_ndc_heading || 'Working With Nasir Digital';
     const ndcModelBullets = parseLines(site.mandate_ndc_bullets, [
-        'Every mandate opens with a senior commercial and technical diagnosis',
-        'Video, design, engineering, and marketing execute from one shared brief',
-        'One accountable UK-registered partner reporting on qualified pipeline',
+        'Every project starts with a clear, honest review of what your business needs',
+        'Video, design, web/app, and marketing teams work together from one plan',
+        'One UK-registered partner accountable for real leads and results',
     ]);
-    const disciplinesEyebrow = site.disciplines_eyebrow || 'In-House Disciplines';
-    const disciplinesHeading = site.disciplines_heading || 'Five specialist divisions operating as one command desk.';
-    const disciplinesLinkLabel = site.disciplines_link_label || 'Compare all capabilities';
-    const workEyebrow = site.work_eyebrow || 'Selected Work & Blueprints';
-    const workHeading = site.work_heading || 'Execution architectures uniting strategy, craft, and scale.';
-    const workSubcopy = site.work_subcopy || 'Representative capability blueprints illustrating NDC multi-team delivery standards.';
-    const workLinkLabel = site.work_link_label || 'Full archive';
-    const processEyebrow = site.process_eyebrow || 'Operating Cadence';
-    const processHeading = site.process_heading || 'From initial diagnosis to compounding delivery.';
-    const processLinkLabel = site.process_link_label || 'Detailed methodology';
-    const modelsEyebrow = site.models_eyebrow || 'How Clients Engage NDC';
-    const modelsHeading = site.models_heading || 'Three structured commercial models.';
-    const modelsSubcopy = site.models_subcopy || 'Every scope is quoted transparently after diagnosis — no opaque retainer bloat.';
-    const testimonialsEyebrow = site.testimonials_eyebrow || 'Verified Client Perspectives';
-    const testimonialsHeading = site.testimonials_heading || 'Endorsed by the leadership teams we partner with.';
-    const insightsEyebrow = site.insights_eyebrow || 'Executive Briefings';
-    const insightsHeading = site.insights_heading || 'Latest insights from the consultancy desk.';
-    const insightsLinkLabel = site.insights_link_label || 'All briefings';
-    const closingEyebrow = site.closing_eyebrow || 'Begin With Clarity';
+    const disciplinesEyebrow = site.disciplines_eyebrow || 'Our 5 In-House Services';
+    const disciplinesHeading = site.disciplines_heading || 'Everything your business needs online — handled by one team.';
+    const disciplinesLinkLabel = site.disciplines_link_label || 'Compare all services';
+    const workEyebrow = site.work_eyebrow || 'Example Projects';
+    const workHeading = site.work_heading || 'See how we plan, design, build, and grow businesses.';
+    const workSubcopy = site.work_subcopy || 'Project blueprints showing how our five teams work together across strategy, video, design, websites, and marketing.';
+    const workLinkLabel = site.work_link_label || 'View all work';
+    const processEyebrow = site.process_eyebrow || 'How We Work';
+    const processHeading = site.process_heading || 'Four simple steps from first call to measurable growth.';
+    const processLinkLabel = site.process_link_label || 'See full process';
+    const modelsEyebrow = site.models_eyebrow || 'Ways to Work Together';
+    const modelsHeading = site.models_heading || 'Three clear options — start small or go all-in.';
+    const modelsSubcopy = site.models_subcopy || 'Every option starts with a free discovery call and a clear written quote before you spend anything.';
+    const testimonialsEyebrow = site.testimonials_eyebrow || 'Client Feedback';
+    const testimonialsHeading = site.testimonials_heading || 'What business owners say about working with us.';
+    const insightsEyebrow = site.insights_eyebrow || 'Guides & Insights';
+    const insightsHeading = site.insights_heading || 'Practical advice from our team.';
+    const insightsLinkLabel = site.insights_link_label || 'All articles';
+    const closingEyebrow = site.closing_eyebrow || 'Start With a Free Review';
     const closingHeading =
-        site.closing_heading || 'Ready for one accountable partner to diagnose and build?';
+        site.closing_heading || "Not sure where to start? Let's review your business together.";
     const closingSubcopy =
         site.closing_subcopy ||
-        'Submit a 90-second Strategy Audit brief. A senior consultant reviews your business beforehand and replies within one business day.';
+        'Send a quick 90-second brief — completely free, no obligation. A senior consultant will review your website and reply within one business day.';
     const seoTitle =
         site.default_seo_title || 'Nasir Digital Consultancy (NDC) — Strategic Digital Consultancy & Integrated Execution';
 
@@ -266,21 +270,26 @@ export default function Home({
                                     {heroSubcopy}
                                 </p>
 
-                                <div className="flex flex-wrap items-center gap-6 pt-2">
-                                    <Link
-                                        href="/audit"
-                                        className="ndc-press inline-flex items-center justify-center gap-2 bg-brass text-obsidian px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-brass-soft"
-                                    >
-                                        {heroCtaLabel}
-                                        <ArrowUpRight className="w-4 h-4" />
-                                    </Link>
-                                    <Link
-                                        href="/capabilities"
-                                        className="ndc-underline-link text-[14px] font-medium text-[#F7F8F6] hover:text-brass-soft"
-                                    >
-                                        {heroSecondaryCtaLabel}
-                                        <ArrowRight className="w-4 h-4" />
-                                    </Link>
+                                <div className="space-y-3 pt-2">
+                                    <div className="flex flex-wrap items-center gap-6">
+                                        <Link
+                                            href="/audit"
+                                            className="ndc-press inline-flex items-center justify-center gap-2 bg-brass text-obsidian px-7 py-3.5 rounded-[2px] text-[14px] font-semibold hover:bg-brass-soft"
+                                        >
+                                            {heroCtaLabel}
+                                            <ArrowUpRight className="w-4 h-4" />
+                                        </Link>
+                                        <Link
+                                            href="/capabilities"
+                                            className="ndc-underline-link text-[14px] font-medium text-[#F7F8F6] hover:text-brass-soft"
+                                        >
+                                            {heroSecondaryCtaLabel}
+                                            <ArrowRight className="w-4 h-4" />
+                                        </Link>
+                                    </div>
+                                    <p className="text-[12.5px] text-[#A1AAB5]">
+                                        Free initial review &amp; intro call · No obligation · Reply within 1 business day
+                                    </p>
                                 </div>
                             </div>
 
@@ -524,7 +533,7 @@ export default function Home({
                                             href={`/work/${leadProject.slug}`}
                                             className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#F7F8F6] hover:text-[#C6923A] shrink-0"
                                         >
-                                            Read brief
+                                            View project
                                             <ArrowUpRight className="w-4 h-4" />
                                         </Link>
                                     </div>
@@ -593,7 +602,7 @@ export default function Home({
                                                 href={`/work/${item.slug}`}
                                                 className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#F7F8F6] hover:text-[#C6923A] shrink-0"
                                             >
-                                                Brief
+                                                View
                                                 <ArrowUpRight className="w-3.5 h-3.5" />
                                             </Link>
                                         </div>
@@ -694,6 +703,15 @@ export default function Home({
                                             >
                                                 {model.idealFor}
                                             </p>
+                                            {model.budgetHint && (
+                                                <p
+                                                    className={`text-[12.5px] font-semibold ${
+                                                        isPartner ? 'text-[#D9AC5B]' : 'text-[#12352C]'
+                                                    }`}
+                                                >
+                                                    Typical range: {model.budgetHint}
+                                                </p>
+                                            )}
                                             <ul
                                                 className={`pt-4 border-t space-y-2.5 text-[14px] ${
                                                     isPartner
@@ -883,7 +901,7 @@ export default function Home({
                                 className="ndc-press inline-flex items-center justify-center gap-2 border border-white/25 text-[#F7F8F6] px-6 py-3.5 rounded-[2px] text-[14px] font-medium hover:bg-white/10"
                             >
                                 <MessageSquare className="w-4 h-4 text-[#C6923A]" />
-                                WhatsApp Desk
+                                WhatsApp Us
                             </a>
                         </div>
                     </div>

@@ -6,9 +6,9 @@ import AuditFunnelForm from '../Components/AuditFunnelForm';
 import Breadcrumbs from '../Components/Breadcrumbs';
 
 const DEFAULT_NEXT_STEPS = [
-    'Instant unique NDC- tracking reference.',
-    'Senior consultant reviews your website, positioning, and stated bottlenecks.',
-    'Response within one business day via your preferred channel with proposed call slots.',
+    'You get an instant NDC- tracking reference on screen.',
+    'A senior consultant reviews your website and goals beforehand.',
+    'We reply within 1 business day on your preferred channel to arrange a free intro call.',
 ];
 
 function parseLines(raw, fallback) {
@@ -29,12 +29,12 @@ export default function Audit({ services = [], engagementModels = [], preselecte
     const companyNumber = site.company_number || '15349586';
     const companyName = site.company_name || 'NASIR DIGITAL CONSULTANCY LIMITED';
     const seoTitle = site.seo_audit_title || 'Book a Strategy Audit | Nasir Digital Consultancy (NDC)';
-    const eyebrow = site.audit_hero_eyebrow || 'Diagnostic Intake';
-    const headline = site.audit_hero_title || 'Book a Strategic Business & Digital Audit';
+    const eyebrow = site.audit_hero_eyebrow || 'Free Consultation & Review';
+    const headline = site.audit_hero_title || 'Book Your Free Business & Digital Review';
     const subcopy =
         site.audit_hero_subtitle ||
-        'Complete the three-step brief below so our senior consultant can review your business before our first call. You will receive a tracking reference code immediately.';
-    const nextHeading = site.audit_next_heading || 'What to Expect Next';
+        'Takes about 90 seconds — no cost and no obligation. Share what you want to improve, and a senior consultant will review your site and reply within one business day.';
+    const nextHeading = site.audit_next_heading || 'What Happens Next (100% Free)';
     const nextSteps = parseLines(site.audit_next_steps, DEFAULT_NEXT_STEPS);
 
     return (
@@ -43,7 +43,7 @@ export default function Audit({ services = [], engagementModels = [], preselecte
 
             <section className="bg-[#0E1116] text-[#F7F8F6] py-14 md:py-20 border-b border-white/10">
                 <div className="ndc-container space-y-4">
-                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Book Strategy Audit' }]} tone="dark" />
+                    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Free Audit & Contact' }]} tone="dark" />
                     <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
                         {eyebrow}
                     </p>
@@ -70,7 +70,7 @@ export default function Audit({ services = [], engagementModels = [], preselecte
                     <aside className="lg:col-span-4 space-y-6">
                         <div className="bg-[#12352C] text-[#F7F8F6] p-7 space-y-5">
                             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C6923A]">
-                                {site.footer_contact_heading || 'Direct Executive Desk'}
+                                {site.footer_contact_heading || 'Direct Contact'}
                             </p>
                             <div className="space-y-4 text-[14px]">
                                 <a
